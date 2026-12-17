@@ -473,9 +473,22 @@ export class Game {
     if (t !== this.chuteHelp) { this.hud.help(t); this.chuteHelp = t; }
   }
   /** where a person's feet are drawn: on top of the raised sidewalk paving where there is one */
-  standY(x: number, z: number) { const y = this.groundY(x, z); return y + (Math.abs(y - this.streamer.terrain.height(x, z)) < 0.12 ? this.streamer.walkLift(x, z) : 0); }
+  standY(x: number, z: number) { const y = this.groundY(x, z); return y + (Math.abs(y - this.streamer.surface(x, z)) < 0.12 ? this.streamer.walkLift(x, z) : 0); }
+  /** cars and bikes that drive into deep water wallow to a crawl (aircraft and bridges are left alone) */
+  private waterDrag(v: Vehicle) {
+    if (v.plane || v.heli) return;
+    const p = v.body.translation(); const d = this.streamer.shoreDist(p.x, p.z);
+    const deep = d < 0 || p.y - this.streamer.terrain.height(p.x, p.z) > 1.5 ? 0 : Math.min(1, Math.max(0, (d - 1.5) / 3));
+    const damp = 0.05 + deep * 2.5; if (Math.abs(v.body.linearDamping() - damp) > 0.01) v.body.setLinearDamping(damp);
+  }
+  /** how deep the player stands in water (0 on land and on bridges): the bed shelves down from the shore */
+  waterDepth(P: Player) {
+    const f = P.feet(); const d = this.streamer.shoreDist(f.x, f.z); if (d < 0) return 0;
+    if (f.y - this.streamer.terrain.height(f.x, f.z) > 0.35) return 0; // on a bridge or a boat, not in the water
+    return Math.min(1.3, 0.12 + d * 0.38);
+  }
   groundY(x: number, z: number) {
-    const h = this.streamer.terrain.height(x, z);
+    const h = this.streamer.surface(x, z); // street level, on bridges the deck
     const r = this.phys.ray({ x, y: h + 2.5, z }, { x: 0, y: -1, z: 0 }, 6, groups(G.WORLD, G.WORLD | G.PROP));
     return r ? r.p.y : h;
   }
@@ -594,7 +607,7 @@ export class Game {
     if (ready && this.waitGround) { this.waitGround = false; if (!this.car && !this.ride && !this.robbery.inside) { const o = this.openSpot(P.pos.x, P.pos.z); const y = this.groundY(o.x, o.z); if (o.x !== P.pos.x || o.z !== P.pos.z || P.pos.y < y + 0.5 || P.pos.y > y + 40) P.teleport(o.x, y, o.z); } this.hud.help(''); }
 
     // ---- input to the player or the car
-    const wantAim = I.enabled && (I.mouse.right || I.down('ShiftLeft', 'ShiftRight')) && !this.car && !this.ride && !P.dead;
+    const wantAim = I.enabled && (I.mouse.right || I.down('ShiftLeft', 'ShiftRight')) && !this.car && !this.ride && !P.dead && !P.swimming;
     const def = WEAPONS[this.weapon]; this.aiming = wantAim && def.slot > 0; this.scoped = this.aiming && !!def.scope;
     this.unstick(dt, I.enabled && (I.down('KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight')));
     const move = { fwd: I.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']), right: I.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']), sprint: I.sprinting() && !this.aiming, jump: I.hit('Space'), crouch: I.down('KeyC', 'ControlLeft'), camYaw: this.cam.footYaw(), aiming: this.aiming };
@@ -605,10 +618,10 @@ export class Game {
     // ---- physics
     if (!this.waitGround) {
       this.phys.advance(dt, (h) => {
-        for (const v of locals) { v.snap(); v.pilot = v === this.car && !P.dead; v.drive(h, v === this.car && !P.dead ? drive : v.auto ?? IDLE); }
-        if (!this.car && !this.ride) { P.step(h, { ...move, jump: jumped }); jumped = false; }
+        for (const v of locals) { this.waterDrag(v); v.snap(); v.pilot = v === this.car && !P.dead; v.drive(h, v === this.car && !P.dead ? drive : v.auto ?? IDLE); }
+        if (!this.car && !this.ride) { P.water = this.waterDepth(P); P.step(h, { ...move, jump: jumped }); jumped = false; }
       });
-    } else if (this.car) { const p = this.car.body.translation(); this.car.body.setTranslation({ x: p.x, y: Math.max(p.y, this.streamer.terrain.height(p.x, p.z) + 0.6), z: p.z }, true); this.car.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+    } else if (this.car) { const p = this.car.body.translation(); this.car.body.setTranslation({ x: p.x, y: Math.max(p.y, this.streamer.surface(p.x, p.z) + 0.6), z: p.z }, true); this.car.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
     const alpha = this.phys.alpha;
     // aiming a gun at someone on the street holds them up
     if (this.aiming && !this.car && !this.ride && !P.dead && !this.robbery.inside) this.peds.threaten(this.gfx.camera.position, this.cam.aimDir(_mugDir), dt);
@@ -633,7 +646,7 @@ export class Game {
     if (this.ride) this.rideTick(dt);
     else if (!this.car) {
       this.parachute(P);
-      const f = P.feet(); const g = this.streamer.terrain.height(f.x, f.z); const want = P.grounded && Math.abs(f.y - g) < 0.12 ? this.streamer.walkLift(f.x, f.z) : 0;
+      const f = P.feet(); const g = this.streamer.surface(f.x, f.z); const want = P.water > 0 ? -P.water : P.grounded && Math.abs(f.y - g) < 0.12 ? this.streamer.walkLift(f.x, f.z) : 0; // in water the figure sinks in
       if (P.dead) {
         // wasted: the body goes limp and falls the way it was moving
         if (!this.prag) { const v = this.deadT === 0 ? P.vel : this.deathVel; this.prag = new Ragdoll(P.avatar, P.avatar.root, this._rs.set(v.x, Math.max(0.5, v.y * 0.3 + 0.8), v.z), 0.8, 1.5 + Math.random()); }
@@ -654,7 +667,7 @@ export class Game {
     // ---- weapons
     this.fireT -= dt;
     if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.finishReload(); }
-    if (!this.car && !this.ride && !P.dead && !P.chute && I.enabled && I.locked && !this.waitGround) {
+    if (!this.car && !this.ride && !P.dead && !P.chute && !P.swimming && I.enabled && I.locked && !this.waitGround) {
       const want = def.auto ? I.mouse.left : I.mouse.leftPressed;
       if (want && this.fireT <= 0 && this.reloadT <= 0) this.shoot(def);
     }
@@ -1224,7 +1237,7 @@ export class Game {
   teleport(x: number, z: number, yaw = this.player.yaw) {
     if (this.car) this.exitCar(true);
     const P = this.player; this.waitGround = !this.streamer.groundReady(x, z) && !this.inRegion(new THREE.Vector3(x, 0, z));
-    P.teleport(x, this.streamer.terrain.height(x, z) + 0.2, z); P.yaw = yaw; this.cam.yaw = yaw;
+    P.teleport(x, this.streamer.surface(x, z) + 0.2, z); P.yaw = yaw; this.cam.yaw = yaw;
     if (this.waitGround) this.hud.help('Loading this part of Brookline…');
   }
   async travel(id: string) {

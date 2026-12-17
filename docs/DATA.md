@@ -12,3 +12,7 @@ Sketchfab, Kenney, Quaternius, listing and Street View photo sites. Storefront p
 names and kinds come from Overture instead.
 
 Rebuild the tiles with `npm run world` (Python 3.11+, `pip install -r pipeline/requirements.txt`).
+
+`public/world/bridges.json` lists the bridges: every place a street crosses water (water on both sides of it), with the
+street centreline, the stretch over the water and the width of the paved deck. `src/world/bridges.ts` raises those
+streets into arched decks. Rebuild it with `npm run bridges` after rebuilding the tiles.

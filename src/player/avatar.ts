@@ -333,6 +333,8 @@ export class Avatar {
   // reloads, punches, jumps and landings.
   hold: HoldDef = holdOf('fists');
   private phase = 0; private t = Math.random() * 10;
+  /** swimming: how far into the front crawl (0 treading water, 1 swimming) and the stroke cycle */
+  private swimM = 0; private swimPh = 0;
   private W = { hang: 0, hands: 0, walk: 0, run: 0, air: 0, crouch: 0, aim: 0, ik: 0, guard: 0, swing: 0, step: 0 };
   private hipYaw = 0; private lastYaw: number | null = null; private yawRate = 0; private lastSpeed = 0; private accel = 0;
   private wasGrounded = true; private lastVy = 0; private landT = 9; private landAmt = 0;
@@ -350,9 +352,43 @@ export class Avatar {
 
   private P(o: THREE.Object3D, x: number, y: number, z: number, k: number) { _e.set(x, y, z); _q.setFromEuler(_e); o.quaternion.slerp(_q, k); }
 
+  /** In the water: treading water upright when still (arms sculling, legs eggbeater-kicking), the front
+   *  crawl when moving: face down along the surface, arms turning over in turn with the body rolling to
+   *  each stroke, and a flutter kick. The figure's root is placed by the caller so the head stays up. */
+  private swimPose(dt: number, speed: number) {
+    const PI = Math.PI;
+    this.swimM += (sstep(0.35, 1.3, speed) - this.swimM) * (1 - Math.exp(-3.5 * dt)); const c = this.swimM;
+    this.swimPh += dt * (2.4 + speed * 1.2); const ph = this.swimPh, tr = this.t * 3.4;
+    const k = 1 - Math.exp(-14 * dt), kf = 1 - Math.exp(-30 * dt);
+    // body: upright -> lying along the surface, rolling to each stroke
+    this.P(this.hips, lerp(0.1, 1.4, c), 0, 0, k);
+    this.hips.position.set(0, lerp(0.95, 1.16, c), lerp(0, -0.3, c));
+    this.P(this.torso, lerp(0.06, 0, c), 0.38 * Math.sin(ph) * c, 0, k);
+    this.P(this.neck, lerp(0, -0.8, c), 0.3 * Math.max(0, Math.sin(ph)) * c, 0, k); // breathe to the side every other stroke
+    this.P(this.head, lerp(0.05, -0.4, c), 0, 0, k);
+    // arms
+    const crawl = (off: number) => {
+      const a = (((ph + off) % (2 * PI)) + 2 * PI) % (2 * PI); // 0 reaching forward, pi at the hip, 3pi/2 over the water
+      return [-PI + a, a > PI ? -1.25 * Math.sin(a - PI) - 0.2 : -0.3];
+    };
+    const [cL, fCL] = crawl(0), [cR, fCR] = crawl(PI);
+    const sc = Math.sin(tr);
+    const tread = c < 0.5;
+    this.P(this.armL, tread ? -0.35 + 0.15 * sc : cL, 0, tread ? 1.05 + 0.3 * sc : 0.12, tread ? k : kf);
+    this.P(this.armR, tread ? -0.35 - 0.15 * sc : cR, 0, tread ? -1.05 - 0.3 * sc : -0.12, tread ? k : kf);
+    this.P(this.foreL, tread ? -0.55 : fCL, 0, 0, tread ? k : kf); this.P(this.foreR, tread ? -0.55 : fCR, 0, 0, tread ? k : kf);
+    this.P(this.wristL, tread ? 0.3 * sc : 0, 0, 0, k); this.P(this.wristR, tread ? -0.3 * sc : 0, 0, 0, k);
+    // legs: eggbeater when treading, flutter kick when swimming
+    const kick = ph * 3;
+    this.P(this.legL, lerp(-0.6 + 0.3 * Math.sin(tr), 0.2 * Math.sin(kick), c), 0, lerp(0.3, 0.04, c), kf);
+    this.P(this.legR, lerp(-0.6 + 0.3 * Math.sin(tr + PI), 0.2 * Math.sin(kick + PI), c), 0, lerp(-0.3, -0.04, c), kf);
+    this.P(this.shinL, lerp(1.15 + 0.35 * Math.sin(tr + 1.2), 0.15 + 0.2 * Math.max(0, Math.sin(kick + 0.7)), c), 0, 0, kf);
+    this.P(this.shinR, lerp(1.15 + 0.35 * Math.sin(tr + 1.2 + PI), 0.15 + 0.2 * Math.max(0, Math.sin(kick + 0.7 + PI)), c), 0, 0, kf);
+    this.P(this.footL, lerp(0.5, 1.0, c), 0, 0, k); this.P(this.footR, lerp(0.5, 1.0, c), 0, 0, k);
+  }
   /** speed in m/s; vel (world, optional) lets the legs strafe and backpedal; vy for jumps and landings.
    *  pitch is where the player aims, positive up. */
-  animate(dt: number, speed: number, s: { grounded: boolean; aiming: boolean; pitch: number; seated?: boolean; crouch?: boolean; punch?: number; vel?: THREE.Vector3; vy?: number; hang?: boolean; hands?: boolean; bike?: boolean }) {
+  animate(dt: number, speed: number, s: { grounded: boolean; aiming: boolean; pitch: number; seated?: boolean; crouch?: boolean; punch?: number; vel?: THREE.Vector3; vy?: number; hang?: boolean; hands?: boolean; bike?: boolean; swim?: boolean }) {
     dt = Math.min(Math.max(dt, 1e-4), 0.1); this.t += dt;
     const k = 1 - Math.exp(-24 * dt), W = this.W, PI = Math.PI;
     const yaw = this.root.rotation.y; if (this.lastYaw === null) this.lastYaw = yaw;
@@ -370,6 +406,7 @@ export class Avatar {
       this.P(this.armL, -1.25, 0, 0.18, k); this.P(this.armR, -1.25, 0, -0.18, k); this.P(this.foreL, -0.55, 0, 0, k); this.P(this.foreR, -0.55, 0, 0, k);
       this.P(this.wristL, 0.2, 0, 0, k); this.P(this.wristR, 0.2, 0, 0, k); return;
     }
+    if (s.swim) { this.swimPose(dt, speed); return; }
     if (s.seated) {
       this.P(this.hips, 0, 0, 0, k); this.hips.position.set(0, 0.55, 0);
       this.P(this.legL, -1.45, 0, 0.05, k); this.P(this.legR, -1.45, 0, -0.05, k); this.P(this.shinL, 1.45, 0, 0, k); this.P(this.shinR, 1.45, 0, 0, k);

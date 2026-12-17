@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "world": "cd pipeline && python3 -m gtb_pipeline build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "textures": "node scripts/textures.mjs"
+    "textures": "node scripts/textures.mjs",
+    "bridges": "node scripts/bridges.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

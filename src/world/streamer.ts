@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { U, buildingMaterial, groundMaterial, markMaterial, fenceMaterial, foliageMaterial, farTerrainMaterial } from '../render/materials';
 import { Terrain } from './terrain';
+import { Bridges } from './bridges';
 import { unpack } from '../core/binfmt';
-import { Physics, RAPIER, quatY } from '../physics/physics';
+import { Physics, RAPIER, quatY, G as CG, groups } from '../physics/physics';
 import { glow } from '../render/glowPools';
 import { treeModels, farTree, leafTexture, lampModel, signalModel, propModels, PROP_SOLID } from './props';
 import { CAR_TYPES, buildCarModel, wheelGeo, paintMaterial, glassMat, trimMat } from '../vehicles/carModels';
@@ -112,6 +113,8 @@ export class Streamer {
   /** round patches kept free of parked cars, e.g. in front of a gate */
   noParking: { x: number; z: number; r: number }[] = [];
   homes: number[][] = [];
+  /** streets raised over water (see bridges.ts) */
+  bridges = Bridges.from(null);
   /** [x, z, radius]: area that gets modelled window frames, sills and storefronts */
   detail: number[] | null = null;
   radius = 2;
@@ -137,11 +140,13 @@ export class Streamer {
     const tbuf = await (await fetch(this.base + 'terrain.bin')).arrayBuffer();
     this.terrain = Terrain.fromBuffer(tbuf.slice(0));
     this.streets = await (await fetch(this.base + 'streets.json')).json().catch(() => null);
+    const bridges = await fetch(this.base + 'bridges.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    this.bridges = Bridges.from(bridges);
     const n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
     await Promise.all(Array.from({ length: n }, () => new Promise<void>((res) => {
       const w = new Worker(new URL('./meshWorker.ts', import.meta.url), { type: 'module' });
       w.onmessage = (e) => { if (e.data.type === 'ready') { res(); w.onmessage = (ev) => this.onWorker(this.workers.indexOf(w), ev.data); } };
-      w.postMessage({ type: 'init', base: new URL(this.base, location.href).href, terrain: tbuf.slice(0) });
+      w.postMessage({ type: 'init', base: new URL(this.base, location.href).href, terrain: tbuf.slice(0), bridges });
       this.workers.push(w); this.busy.push(0);
     })));
     onProgress?.('Building the skyline');
@@ -385,6 +390,11 @@ export class Streamer {
   private addPhysics(t: Tile) {
     const d = t.data; if (!d) return; t.physics = true; const out = t.colliders;
     out.push(this.physics.addHeightfield(t.info.tx * 500, t.info.tz * 500, d.tN, d.tS, d.tH));
+    const dk = d.dPos as Float32Array | undefined; // bridge decks
+    if (dk?.length) {
+      const idx = new Uint32Array(dk.length / 3); for (let i = 0; i < idx.length; i++) idx[i] = i;
+      const desc = RAPIER.ColliderDesc.trimesh(dk, idx); if (desc) out.push(this.physics.world.createCollider(desc.setFriction(1.0).setCollisionGroups(groups(CG.WORLD, 0xffff))));
+    }
     const c = d.col as Float32Array;
     const bc = t.bCols = new Map();
     for (let i = 0; i < c.length;) {
@@ -445,6 +455,14 @@ export class Streamer {
     const d = this.tiles.get(KEY(Math.floor(x / 500), Math.floor(z / 500)))?.data; const o = d?.wOrg as Float32Array | undefined; if (!o) return 0;
     const i = Math.floor((x - o[0]) / 0.5), j = Math.floor((z - o[1]) / 0.5); if (i < 0 || j < 0 || i >= o[2] || j >= o[3]) return 0;
     const k = j * o[2] + i; return (d.wBits[k >> 3] >> (k & 7)) & 1 ? 0.16 : 0;
+  }
+  /** street level at (x, z): the terrain, raised on bridges */
+  surface(x: number, z: number) { return this.terrain.height(x, z) + this.bridges.lift(x, z); }
+  /** metres from (x, z) to the nearest shore when it is in water, -1 on dry land or where the tile isn't loaded */
+  shoreDist(x: number, z: number) {
+    const d = this.tiles.get(KEY(Math.floor(x / 500), Math.floor(z / 500)))?.data; const o = d?.aqOrg as number[] | undefined; if (!o) return -1;
+    const i = Math.floor(x - o[0]), j = Math.floor(z - o[1]); if (i < 0 || j < 0 || i >= o[2] || j >= o[2]) return -1;
+    const v = (d.aq as Uint8Array)[j * o[2] + i]; return v ? v / 10 : -1;
   }
   groundReady(x: number, z: number) { const t = this.tiles.get(KEY(Math.floor(x / 500), Math.floor(z / 500))); return !!t && t.physics; }
   loadedCount() { let n = 0; for (const t of this.tiles.values()) if (t.state === 'ready') n++; return n; }

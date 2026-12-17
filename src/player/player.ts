@@ -24,6 +24,9 @@ export class Player {
   private idleT = 0; private fidget = -1; private fidT = 0; private fidJ: { o: THREE.Object3D; clean: THREE.Quaternion }[] = []; private fidOn = false;
   /** seconds the parachute has been open (0: closed); chuteReady is set by the game when high enough to open it */
   chute = 0; chuteReady = false;
+  /** how deep the feet stand in water (set by the game each step; 0 on land), and whether that is out of
+   *  depth: then the player swims, slowly, can't jump, and lands from a fall without getting hurt */
+  water = 0; get swimming() { return this.water > 0.95; } private swimHid = false;
   readonly R = 0.32; readonly HH = 0.58;
 
   constructor(public phys: Physics, x: number, y: number, z: number) {
@@ -39,7 +42,9 @@ export class Player {
   step(h: number, inp: MoveInput) {
     if (this.inVehicle || this.dead) return;
     this.prev.copy(this.cur);
-    const speed = inp.crouch ? 1.8 : inp.sprint ? 7.2 * (1 + 0.025 * this.fit) : 4.2;
+    let speed = inp.crouch ? 1.8 : inp.sprint ? 7.2 * (1 + 0.025 * this.fit) : 4.2;
+    if (this.swimming) speed = (inp.sprint ? 2.7 : 1.6) * (1 + 0.02 * this.fit);
+    else if (this.water > 0.25) speed *= 1 - 0.45 * (this.water / 1.3); // wading
     const fx = Math.sin(inp.camYaw), fz = Math.cos(inp.camYaw);
     let mx = fx * inp.fwd - fz * inp.right, mz = fz * inp.fwd + fx * inp.right;
     const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
@@ -52,10 +57,10 @@ export class Player {
       this.vel.x = damp(this.vel.x, Math.sin(this.yaw) * fwd, 1.6, h); this.vel.z = damp(this.vel.z, Math.cos(this.yaw) * fwd, 1.6, h);
       this.vel.y = damp(this.vel.y, -sink, 2.4, h);
     } else {
-    const k = this.grounded ? 12 : 2.5;
-    this.vel.x = damp(this.vel.x, mx * speed * (inp.aiming ? 0.6 : 1), k, h);
-    this.vel.z = damp(this.vel.z, mz * speed * (inp.aiming ? 0.6 : 1), k, h);
-    if (this.grounded && inp.jump) { this.vel.y = 5.6; this.grounded = false; }
+    const k = this.swimming ? 2.2 : this.grounded ? 12 : 2.5; // in the water you glide on between strokes
+    this.vel.x = damp(this.vel.x, mx * speed * (inp.aiming && !this.swimming ? 0.6 : 1), k, h);
+    this.vel.z = damp(this.vel.z, mz * speed * (inp.aiming && !this.swimming ? 0.6 : 1), k, h);
+    if (this.grounded && inp.jump && this.water < 0.6) { this.vel.y = 5.6; this.grounded = false; }
     this.vel.y -= 18 * h; if (this.vel.y < -40) this.vel.y = -40;
     }
     const want = { x: this.vel.x * h, y: this.vel.y * h, z: this.vel.z * h };
@@ -63,13 +68,13 @@ export class Player {
     const mv = this.cc.computedMovement(); const was = this.grounded;
     this.grounded = this.cc.computedGrounded();
     if (this.grounded && this.chute > 0) this.chute = 0; // landed: the canopy comes down
-    if (this.grounded && this.vel.y < 0) { if (!was && this.airTime > 0.9) this.hurt(Math.min(100, (this.airTime - 0.9) * 90)); this.vel.y = -1; this.airTime = 0; } else this.airTime += h;
+    if (this.grounded && this.vel.y < 0) { if (!was && this.airTime > 0.9 && this.water < 0.8) this.hurt(Math.min(100, (this.airTime - 0.9) * 90)); this.vel.y = -1; this.airTime = 0; } else this.airTime += h;
     if (mv.y > want.y + 1e-4 && this.vel.y > 0 && Math.abs(mv.y) < 1e-3) this.vel.y = 0; // head bump
     const t = this.body.translation();
     this.body.setNextKinematicTranslation({ x: t.x + mv.x, y: t.y + mv.y, z: t.z + mv.z });
     this.cur.set(t.x + mv.x, t.y + mv.y, t.z + mv.z);
     // facing: movement direction, or the camera while aiming
-    const target = this.chute > 0 ? this.yaw : inp.aiming ? inp.camYaw : l > 0.1 ? Math.atan2(mx, mz) : this.yaw;
+    const target = this.chute > 0 ? this.yaw : inp.aiming && !this.swimming ? inp.camYaw : l > 0.1 ? Math.atan2(mx, mz) : this.yaw;
     this.yaw += angDiff(this.yaw, target) * (1 - Math.exp(-(inp.aiming ? 25 : 10) * h));
     this.crouch = inp.crouch;
     if (this.punchT > 0) this.punchT -= h;
@@ -95,7 +100,9 @@ export class Player {
     this.avatar.root.rotation.y = this.yaw;
     const sp = Math.hypot(this.vel.x, this.vel.z);
     if (this.fidOn) { for (const j of this.fidJ) j.o.quaternion.copy(j.clean); this.fidOn = false; }
-    this.avatar.animate(dt, sp, { grounded: this.grounded || this.airTime < 0.15, aiming, pitch, crouch: this.crouch, punch: this.punchT, vel: this.vel, vy: this.vel.y, hang: this.chute > 0 });
+    const swim = this.swimming && this.chute === 0;
+    this.avatar.animate(dt, sp, { grounded: this.grounded || this.airTime < 0.15, aiming: aiming && !swim, pitch, crouch: this.crouch && !swim, punch: this.punchT, vel: this.vel, vy: this.vel.y, hang: this.chute > 0, swim });
+    if (swim !== this.swimHid) { this.swimHid = swim; if (this.avatar.weaponMesh) this.avatar.weaponMesh.visible = !swim; } // the gun stays out of the water
     const A = this.avatar; const bulk = 1 + 0.018 * this.fit; A.armL.scale.set(bulk, 1, bulk); A.armR.scale.set(bulk, 1, bulk);
     if (sp > 0.6) { this.gym = 0; this.seat = false; }
     this.idleFidget(dt, sp, aiming);
@@ -106,7 +113,7 @@ export class Player {
   }
   private idleFidget(dt: number, sp: number, aiming: boolean) {
     const A = this.avatar;
-    if (sp > 0.15 || aiming || !this.grounded || this.crouch || this.gym > 0 || this.seat || this.punchT > 0 || this.inVehicle || this.dead) { this.idleT = 0; this.fidget = -1; return; }
+    if (sp > 0.15 || aiming || !this.grounded || this.water > 0.3 || this.crouch || this.gym > 0 || this.seat || this.punchT > 0 || this.inVehicle || this.dead) { this.idleT = 0; this.fidget = -1; return; }
     this.idleT += dt;
     if (this.fidget < 0) { if (this.idleT > 7) { this.fidget = Math.floor(Math.random() * 3); this.fidT = 0; } else return; }
     this.fidT += dt; const D = this.fidget === 1 ? 3.2 : 3.6, t = this.fidT;
@@ -153,5 +160,5 @@ export class Player {
     A.torso.rotation.x += (0.04 - c * 0.06 - A.torso.rotation.x) * 0.5;
   }
   feet() { return new THREE.Vector3(this.pos.x, this.pos.y - this.HH - this.R, this.pos.z); }
-  eye() { return new THREE.Vector3(this.pos.x, this.pos.y + 0.6 - (this.crouch ? 0.3 : 0), this.pos.z); }
+  eye() { return new THREE.Vector3(this.pos.x, this.pos.y + 0.6 - (this.crouch && !this.swimming ? 0.3 : 0) + Math.min(0, this.lift) * 0.75, this.pos.z); }
 }

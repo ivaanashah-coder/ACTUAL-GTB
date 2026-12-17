@@ -5,9 +5,11 @@ import { splitCells, gridKey } from './cells';
 import { ShapeUtils, Vector2 } from 'three';
 import { unpack, type Arrays } from '../core/binfmt';
 import { Terrain } from './terrain';
+import { Bridges, type Bridge } from './bridges';
 import { hash, hyp, inPoly, lerp, offsetRing, ringArea } from '../core/math';
 
 let T: Terrain;
+let BR = Bridges.from(null);
 let BASE = '';
 
 const srgb = (c: number): [number, number, number] => {
@@ -127,11 +129,48 @@ function clipK(P: number[][], f: (q: number[]) => number) {
   return o;
 }
 const NV = [0, 1, 0];
-function drape(tris: number[][][], ys: number[], kinds: number[], P: FB, N: FB, K: FB) {
+/** Street-level surfaces near bridges are raised by `lift` (0 elsewhere), cut into 2.5 m pieces so the
+ *  deck follows its arch; water carries its shallowness (0 open water .. 0.45 at the shore) in the
+ *  fraction of its kind. Raised pieces also go to `deck` (the bridge collider) and, where they stand
+ *  well above the ground, get an underside. */
+interface DrapeOpts { lift?: (x: number, z: number) => number; boxes?: number[][]; shallow?: (x: number, z: number) => number; wet?: (x: number, z: number) => boolean; deck?: FB }
+function drape(tris: number[][][], ys: number[], kinds: number[], P: FB, N: FB, K: FB, o: DrapeOpts = {}) {
   const { S, X0, Z0 } = T.grid;
+  const lifted = (k: number) => !!o.lift && k !== LC_KIND.lc_water;
+  const near = (p: number[][]) => {
+    if (!o.boxes?.length) return false;
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    return o.boxes.some((b) => b[0] <= x1 && b[2] >= x0 && b[1] <= z1 && b[3] >= z0);
+  };
+  const emitTri = (a: number[], b: number[], c: number[], y: number, k: number, lift: boolean) => {
+    const V = [a, b, c]; const L = lift ? V.map((q) => o.lift!(q[0], q[1])) : [0, 0, 0];
+    const up = L[0] > 0.001 || L[1] > 0.001 || L[2] > 0.001;
+    // paving over the water beside a deck (where the deck's soft edge would slope it down to the water): left out
+    if (up && o.wet && Math.max(...L) - Math.min(...L) > 0.25 && o.wet((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3)) return;
+    V.forEach((q, i) => {
+      const yy = y + T.height(q[0], q[1]) + L[i]; P.push(q[0], yy, q[1]);
+      if (up) liftNormal(q[0], q[1], o.lift!, NV); else T.normal(q[0], q[1], NV);
+      N.push(NV[0], NV[1], NV[2]);
+      K.push(k === LC_KIND.lc_water && o.shallow ? k + 0.45 * o.shallow(q[0], q[1]) : k);
+    });
+    if (!up) return;
+    const Y = V.map((q, i) => T.height(q[0], q[1]) + L[i] + y);
+    o.deck?.push(a[0], Y[0], a[1], b[0], Y[1], b[1], c[0], Y[2], c[1]);
+    if (Math.min(...L) > 0.35) { // the underside of the deck, seen from the water
+      for (const i of [0, 2, 1]) { P.push(V[i][0], Y[i] - 0.5, V[i][1]); N.push(0, -1, 0); K.push(LC_KIND.lc_platform); }
+    }
+  };
   const emit = (poly: number[][], y: number, k: number) => {
-    for (let i = 1; i + 1 < poly.length; i++) for (const q of [poly[0], poly[i], poly[i + 1]]) {
-      P.push(q[0], y + T.height(q[0], q[1]), q[1]); T.normal(q[0], q[1], NV); N.push(NV[0], NV[1], NV[2]); K.push(k);
+    const lift = lifted(k) && near(poly);
+    if (!lift) { for (let i = 1; i + 1 < poly.length; i++) emitTri(poly[0], poly[i], poly[i + 1], y, k, false); return; }
+    // near a bridge: 2.5 m pieces, so the raised surface follows the deck's arch and ramps
+    const SS = 2.5; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    for (let zz = Math.floor(z0 / SS) * SS; zz < z1; zz += SS) for (let xx = Math.floor(x0 / SS) * SS; xx < x1; xx += SS) {
+      let p = poly;
+      p = clipK(p, (q) => q[0] - xx); if (p.length < 3) continue; p = clipK(p, (q) => xx + SS - q[0]); if (p.length < 3) continue;
+      p = clipK(p, (q) => q[1] - zz); if (p.length < 3) continue; p = clipK(p, (q) => zz + SS - q[1]); if (p.length < 3) continue;
+      for (let i = 1; i + 1 < p.length; i++) emitTri(p[0], p[i], p[i + 1], y, k, true);
     }
   };
   for (let t = 0; t < tris.length; t++) {
@@ -154,6 +193,12 @@ function drape(tris: number[][][], ys: number[], kinds: number[], P: FB, N: FB, 
       } else emit(p, y, k);
     }
   }
+}
+/** normal of the raised surface (terrain plus bridge lift) */
+function liftNormal(x: number, z: number, lift: (x: number, z: number) => number, out: number[]) {
+  const e = 1.0, h = (a: number, b: number) => T.height(a, b) + lift(a, b);
+  const dx = h(x + e, z) - h(x - e, z), dz = h(x, z + e) - h(x, z - e);
+  const l = Math.hypot(dx, 2 * e, dz); out[0] = -dx / l; out[1] = (2 * e) / l; out[2] = -dz / l; return out;
 }
 
 // ground kinds (shared with the ground shader)
@@ -223,6 +268,12 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
   const out: any = { id: m.id, tx: m.tx, tz: m.tz, names: H.names };
   const tr: Transferable[] = [];
   const put = (k: string, a: Float32Array | Uint32Array | Int32Array) => { out[k] = a; tr.push(a.buffer); };
+  // bridges touching this tile: street-level things (surfaces, markings, curbs, lamps, parked cars) are raised
+  const TX0 = m.tx * 500, TZ0 = m.tz * 500;
+  const tb = BR.near(TX0 - 5, TZ0 - 5, TX0 + 505, TZ0 + 505);
+  const LF = tb.length ? (x: number, z: number) => BR.lift(x, z) : undefined;
+  const HL = LF ? (x: number, z: number) => T.height(x, z) + LF(x, z) : (x: number, z: number) => T.height(x, z);
+  const bridgeWalls: number[] = []; // parapet colliders, same layout as fence colliders
 
   // ---------------- terrain patch (10 m grid, matches the draping grid)
   {
@@ -436,6 +487,48 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
   put('bR', new Float32Array(ranges));
   put('col', new Float32Array(colliders));
 
+  // ---------------- water: a 1 m map of how far each water cell is from the shore, in decimetres
+  // (0: dry, 255: 25.5 m or more). The game uses it for swimming; the ground shader for shallow water.
+  let aq: Uint8Array | undefined;
+  const shoreDist = (x: number, z: number) => {
+    if (!aq) return 0; const i = Math.floor(x - TX0), j = Math.floor(z - TZ0);
+    return i < 0 || j < 0 || i >= 500 || j >= 500 ? 0 : aq[j * 500 + i] / 10;
+  };
+  {
+    const a = A.lc_water as Int16Array;
+    if (a && a.length) {
+      const NW = 500, mask = new Uint8Array(NW * NW);
+      for (let i = 0; i < a.length; i += 6) {
+        const ax = cx + a[i] / 10 - TX0, az = cz + a[i + 1] / 10 - TZ0, bx = cx + a[i + 2] / 10 - TX0, bz = cz + a[i + 3] / 10 - TZ0, qx = cx + a[i + 4] / 10 - TX0, qz = cz + a[i + 5] / 10 - TZ0;
+        const d = (bx - ax) * (qz - az) - (bz - az) * (qx - ax); if (Math.abs(d) < 1e-9) continue;
+        const i0 = Math.max(0, Math.floor(Math.min(ax, bx, qx))), i1 = Math.min(NW - 1, Math.floor(Math.max(ax, bx, qx)));
+        const j0 = Math.max(0, Math.floor(Math.min(az, bz, qz))), j1 = Math.min(NW - 1, Math.floor(Math.max(az, bz, qz)));
+        for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
+          const x = ii + 0.5, z = j + 0.5;
+          const u = ((bx - x) * (qz - z) - (bz - z) * (qx - x)) / d, v = ((qx - x) * (az - z) - (qz - z) * (ax - x)) / d;
+          if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) mask[j * NW + ii] = 1;
+        }
+      }
+      // two-pass chamfer distance to the nearest dry cell in the tile (past the tile edge the water goes on)
+      const D = new Float32Array(NW * NW); for (let k = 0; k < D.length; k++) D[k] = mask[k] ? 1e6 : 0;
+      const R2 = Math.SQRT2;
+      for (let j = 0; j < NW; j++) for (let i = 0; i < NW; i++) {
+        const k = j * NW + i; if (!D[k]) continue; let v = D[k];
+        if (i > 0) v = Math.min(v, D[k - 1] + 1);
+        if (j > 0) { v = Math.min(v, D[k - NW] + 1); if (i > 0) v = Math.min(v, D[k - NW - 1] + R2); if (i < NW - 1) v = Math.min(v, D[k - NW + 1] + R2); }
+        D[k] = v;
+      }
+      for (let j = NW - 1; j >= 0; j--) for (let i = NW - 1; i >= 0; i--) {
+        const k = j * NW + i; if (!D[k]) continue; let v = D[k];
+        if (i < NW - 1) v = Math.min(v, D[k + 1] + 1);
+        if (j < NW - 1) { v = Math.min(v, D[k + NW] + 1); if (i < NW - 1) v = Math.min(v, D[k + NW + 1] + R2); if (i > 0) v = Math.min(v, D[k + NW - 1] + R2); }
+        D[k] = v;
+      }
+      aq = new Uint8Array(NW * NW);
+      for (let k = 0; k < D.length; k++) if (mask[k]) aq[k] = Math.max(1, Math.min(255, Math.round(D[k] * 10)));
+    }
+  }
+
   // ---------------- ground layers
   {
     const tris: number[][][] = [], ys: number[] = [], kinds: number[] = [];
@@ -475,8 +568,11 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
         put('wOrg', new Float32Array([x0, z0, w, h])); out.wBits = bits; tr.push(bits.buffer);
       }
     }
-    const P = new FB(200000), N = new FB(200000), K = new FB(70000);
-    drape(tris, ys, kinds, P, N, K);
+    const P = new FB(200000), N = new FB(200000), K = new FB(70000), DK = new FB(4096);
+    const wet = (x: number, z: number) => shoreDist(x, z) > 0;
+    drape(tris, ys, kinds, P, N, K, { lift: LF, boxes: tb.map((b) => b.box), shallow: aq ? (x, z) => 1 - Math.min(1, shoreDist(x, z) / 7) : undefined, wet: aq ? wet : undefined, deck: DK });
+    put('dPos', DK.out());
+    for (const b of tb) bridgeSides(b, tris, kinds, P, N, K, bridgeWalls, TX0, TZ0, HL, wet);
     // curbs: vertical strips between road and sidewalk, both faces
     const c0 = A.curb as Int16Array;
     const c = new Float32Array((c0 ? c0.length : 0) + band.curbs.length);
@@ -487,7 +583,7 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
       const ns = Math.max(1, Math.ceil(L / 2.5)); const nx = -(Z1 - Z0) / L, nz = (X1 - X0) / L;
       for (let s = 0; s < ns; s++) {
         const xa = lerp(X0, X1, s / ns), za = lerp(Z0, Z1, s / ns), xb = lerp(X0, X1, (s + 1) / ns), zb = lerp(Z0, Z1, (s + 1) / ns);
-        const ga = T.height(xa, za), gbb = T.height(xb, zb);
+        const ga = HL(xa, za), gbb = HL(xb, zb);
         for (const sg of [1, -1]) {
           const a = [xa, ga + 0.02, za], b = [xb, gbb + 0.02, zb], cc = [xb, gbb + 0.165, zb], d = [xa, ga + 0.165, za];
           const V = sg > 0 ? [a, b, cc, a, cc, d] : [b, a, d, b, d, cc];
@@ -510,7 +606,7 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
       const w = MKW[t] / 2, nx = (-dz / L) * w, nz = (dx / L) * w, y = 0.058; const ns = Math.max(1, Math.ceil(L / 2)); const col = MKC[t];
       for (let s = 0; s < ns; s++) {
         const x0 = X0 + (dx * s) / ns, z0 = Z0 + (dz * s) / ns, x1 = X0 + (dx * (s + 1)) / ns, z1 = Z0 + (dz * (s + 1)) / ns;
-        const Q = (x: number, z: number) => [x, y + T.height(x, z), z];
+        const Q = (x: number, z: number) => [x, y + HL(x, z), z];
         let a = Q(x0 + nx, z0 + nz), b = Q(x1 + nx, z1 + nz), cc = Q(x1 - nx, z1 - nz), d = Q(x0 - nx, z0 - nz);
         if ((b[0] - a[0]) * (cc[2] - a[2]) - (b[2] - a[2]) * (cc[0] - a[0]) > 0) { [a, b, cc, d] = [a, d, cc, b]; }
         T.normal((x0 + x1) / 2, (z0 + z1) / 2, NV);
@@ -546,7 +642,7 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
       }
       if (k !== 4 && L > 0.5) segs.push(X0, Z0, X1, Z1, T.height(X0, Z0), hgt);
     }
-    put('fPos', P.out()); put('fNrm', N.out()); put('fUv', U.out()); put('fKind', K.out()); put('fCol', new Float32Array(segs));
+    put('fPos', P.out()); put('fNrm', N.out()); put('fUv', U.out()); put('fKind', K.out()); put('fCol', new Float32Array(segs.concat(bridgeWalls)));
   }
 
   // ---------------- instances: [x, y, z, rot, scale, kind]
@@ -556,14 +652,96 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
     for (let i = 0; i < a.length; i += stride) { const r = f(a, i); o.set(r, k); k += 6; }
     return o;
   };
-  put('iTree', inst('tree', 4, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, T.height(x, z), z, hash(x * 3.1 + z) * 6.28, a[i + 2] / 100, a[i + 3]]; }));
-  put('iLamp', inst('lamp', 3, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, T.height(x, z) + 0.16, z, a[i + 2] / 1000, 1, 0]; }));
-  put('iSig', inst('sig', 4, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, T.height(x, z) + 0.16, z, a[i + 2] / 1000, a[i + 3] / 10, 0]; }));
-  put('iCar', inst('car', 4, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, T.height(x, z), z, a[i + 2] / 1000, 1, a[i + 3]]; }));
-  put('iProp', inst('prop', 4, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, T.height(x, z), z, a[i + 2] / 1000, 1, a[i + 3]]; }));
+  put('iTree', inst('tree', 4, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, HL(x, z), z, hash(x * 3.1 + z) * 6.28, a[i + 2] / 100, a[i + 3]]; }));
+  put('iLamp', inst('lamp', 3, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, HL(x, z) + 0.16, z, a[i + 2] / 1000, 1, 0]; }));
+  put('iSig', inst('sig', 4, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, HL(x, z) + 0.16, z, a[i + 2] / 1000, a[i + 3] / 10, 0]; }));
+  put('iCar', inst('car', 4, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, HL(x, z), z, a[i + 2] / 1000, 1, a[i + 3]]; }));
+  put('iProp', inst('prop', 4, (a, i) => { const x = cx + a[i] / 10, z = cz + a[i + 1] / 10; return [x, HL(x, z), z, a[i + 2] / 1000, 1, a[i + 3]]; }));
+  if (aq) { out.aq = aq; out.aqOrg = [TX0, TZ0, 500]; tr.push(aq.buffer); }
   return { out, tr };
 }
 
+
+// ---- bridge sides: a parapet along each edge of the deck and a face down to the water, where the deck
+// stands clear of the ground. The deck edge is found from the paved surfaces actually laid there.
+function pushQuad(P: FB, N: FB, K: FB, a: number[], b: number[], c: number[], d: number[], n: number[], k: number) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+  const V = cx * n[0] + cy * n[1] + cz * n[2] >= 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c];
+  for (const v of V) { P.push(v[0], v[1], v[2]); N.push(n[0], n[1], n[2]); K.push(k); }
+}
+function bridgeSides(b: Bridge, tris: number[][][], kinds: number[], P: FB, N: FB, K: FB, walls: number[], tx0: number, tz0: number, HL: (x: number, z: number) => number, wet: (x: number, z: number) => boolean) {
+  const R = 0.5, [bx0, bz0, bx1, bz1] = b.box; const w = Math.ceil((bx1 - bx0) / R), h = Math.ceil((bz1 - bz0) / R);
+  if (w * h > 4e6) return;
+  const bits = new Uint8Array(w * h);
+  tris.forEach((t, n) => {
+    const k = kinds[n]; if (!(k === 1 || k === 2 || k === 11 || k === 12 || k === 13 || k >= 15)) return;
+    const [A, B, C] = t; const d = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(d) < 1e-9) return;
+    const i0 = Math.max(0, Math.floor((Math.min(A[0], B[0], C[0]) - bx0) / R)), i1 = Math.min(w - 1, Math.floor((Math.max(A[0], B[0], C[0]) - bx0) / R));
+    const j0 = Math.max(0, Math.floor((Math.min(A[1], B[1], C[1]) - bz0) / R)), j1 = Math.min(h - 1, Math.floor((Math.max(A[1], B[1], C[1]) - bz0) / R));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = bx0 + (i + 0.5) * R, z = bz0 + (j + 0.5) * R;
+      const u = ((B[0] - x) * (C[1] - z) - (B[1] - z) * (C[0] - x)) / d, v = ((C[0] - x) * (A[1] - z) - (C[1] - z) * (A[0] - x)) / d;
+      if (u >= 0 && v >= 0 && u + v <= 1) bits[j * w + i] = 1;
+    }
+  });
+  const covered = (x: number, z: number) => { const i = Math.floor((x - bx0) / R), j = Math.floor((z - bz0) / R); return i >= 0 && j >= 0 && i < w && j < h && bits[j * w + i] === 1; };
+  // stations every 2 m along the centreline
+  type St = { s: number; H: number; x: number; z: number; nx: number; nz: number; e: number[] };
+  const st: St[] = [];
+  for (let s = 0; s <= b.len + 0.01; s += 2) {
+    let i = 1; while (i < b.cum.length - 1 && b.cum[i] < s) i++;
+    const [ax, az] = b.pts[i - 1], [qx, qz] = b.pts[i]; const L = Math.hypot(qx - ax, qz - az) || 1; const t = Math.max(0, Math.min(1, (s - b.cum[i - 1]) / L));
+    const x = ax + (qx - ax) * t, z = az + (qz - az) * t, nx = -(qz - az) / L, nz = (qx - ax) / L;
+    const e = [1, -1].map((side) => {
+      let last = -1;
+      for (let d = 0; d <= b.half; d += 0.25) {
+        if (covered(x + nx * d * side, z + nz * d * side)) last = d; else if (last >= 0 && d - last > 1.2) break;
+      }
+      return Math.min(b.half, last >= 0 ? last + 0.25 : b.hw + 1.5);
+    });
+    st.push({ s, H: Bridges.profile(b, s), x, z, nx, nz, e });
+  }
+  for (let i = 1; i + 1 < st.length; i++) for (const q of [0, 1]) st[i].e[q] = (st[i - 1].e[q] + 2 * st[i].e[q] + st[i + 1].e[q]) / 4;
+  const k = LC_KIND.lc_platform, PH = 1.0, TH = 0.3;
+  for (let i = 1; i < st.length; i++) {
+    const a = st[i - 1], c = st[i]; if (Math.min(a.H, c.H) < 0.3) continue;
+    const mx = (a.x + c.x) / 2, mz = (a.z + c.z) / 2; if (mx < tx0 || mx >= tx0 + 500 || mz < tz0 || mz >= tz0 + 500) continue; // each piece is built by one tile
+    [1, -1].forEach((side, q) => {
+      const ox = ((a.nx + c.nx) / 2) * side, oz = ((a.nz + c.nz) / 2) * side;
+      const pa = [a.x + a.nx * a.e[q] * side, a.z + a.nz * a.e[q] * side], pc = [c.x + c.nx * c.e[q] * side, c.z + c.nz * c.e[q] * side];
+      const ya = HL(pa[0] - ox * 0.2, pa[1] - oz * 0.2), yc = HL(pc[0] - ox * 0.2, pc[1] - oz * 0.2);
+      // over the water the face is just the deck's edge, so the span stays open underneath; on the banks it
+      // goes down to the ground as a retaining wall
+      const ga = wet(pa[0], pa[1]) && ya - T.height(pa[0], pa[1]) > 1.4 ? ya - 0.9 : T.height(pa[0], pa[1]) - 0.4;
+      const gc = wet(pc[0], pc[1]) && yc - T.height(pc[0], pc[1]) > 1.4 ? yc - 0.9 : T.height(pc[0], pc[1]) - 0.4;
+      const ia = [pa[0] - ox * TH, pa[1] - oz * TH], ic = [pc[0] - ox * TH, pc[1] - oz * TH];
+      // outside face, from its foot up to the top of the parapet
+      pushQuad(P, N, K, [pa[0], ga, pa[1]], [pc[0], gc, pc[1]], [pc[0], yc + PH, pc[1]], [pa[0], ya + PH, pa[1]], [ox, 0, oz], k);
+      // inside face and top of the parapet
+      pushQuad(P, N, K, [ia[0], ya - 0.05, ia[1]], [ic[0], yc - 0.05, ic[1]], [ic[0], yc + PH, ic[1]], [ia[0], ya + PH, ia[1]], [-ox, 0, -oz], k);
+      pushQuad(P, N, K, [pa[0], ya + PH, pa[1]], [pc[0], yc + PH, pc[1]], [ic[0], yc + PH, ic[1]], [ia[0], ya + PH, ia[1]], [0, 1, 0], k);
+      // collider in the middle of the parapet
+      walls.push(pa[0] - ox * TH / 2, pa[1] - oz * TH / 2, pc[0] - ox * TH / 2, pc[1] - oz * TH / 2, Math.min(ya, yc) - 0.2, PH + 0.2 + Math.abs(ya - yc));
+    });
+  }
+  // piers holding up long spans: a stone wall across the deck's width every ~30 m, from the riverbed up to the deck
+  const span = b.s1 - b.s0, np = Math.ceil(span / 30);
+  if (span > 25) for (let n = 1; n < np; n++) {
+    const s = b.s0 + (span * n) / np; const a = st[Math.min(st.length - 1, Math.round(s / 2))]; if (!a) continue;
+    if (a.x < tx0 || a.x >= tx0 + 500 || a.z < tz0 || a.z >= tz0 + 500) continue;
+    const tx = a.nz, tz = -a.nx; const e0 = a.e[0] - 1.2, e1 = a.e[1] - 1.2, w2 = 0.7; // along the street: tx, tz
+    const top = HL(a.x, a.z) - 0.55, bot = T.height(a.x, a.z) - 1.5;
+    const c = (d: number, f: number) => [a.x + a.nx * d + tx * f, a.z + a.nz * d + tz * f];
+    const A = c(e0, -w2), B = c(-e1, -w2), C = c(-e1, w2), D = c(e0, w2);
+    const q = (p: number[], y: number) => [p[0], y, p[1]];
+    pushQuad(P, N, K, q(A, bot), q(B, bot), q(B, top), q(A, top), [-tx, 0, -tz], k);
+    pushQuad(P, N, K, q(C, bot), q(D, bot), q(D, top), q(C, top), [tx, 0, tz], k);
+    pushQuad(P, N, K, q(D, bot), q(A, bot), q(A, top), q(D, top), [a.nx, 0, a.nz], k);
+    pushQuad(P, N, K, q(B, bot), q(C, bot), q(C, top), q(B, top), [-a.nx, 0, -a.nz], k);
+    walls.push(c(e0, 0)[0], c(e0, 0)[1], c(-e1, 0)[0], c(-e1, 0)[1], bot, top - bot);
+  }
+}
 
 // ---- real 3D facade detail for the zone around the start: window surrounds, sills, lintels and storefront frames.
 // Placement mirrors the FACADE shader's window grid so the frames sit around the painted glass.
@@ -615,7 +793,7 @@ function wallDetail(gb: GB, p: number[], tx: number, tz: number, nx: number, nz:
 self.onmessage = async (e: MessageEvent) => {
   const m = e.data;
   if (m.type === 'init') {
-    BASE = m.base; T = Terrain.fromBuffer(m.terrain); (self as any).postMessage({ type: 'ready' }); return;
+    BASE = m.base; T = Terrain.fromBuffer(m.terrain); BR = Bridges.from(m.bridges); (self as any).postMessage({ type: 'ready' }); return;
   }
   if (m.type === 'tile') {
     try {

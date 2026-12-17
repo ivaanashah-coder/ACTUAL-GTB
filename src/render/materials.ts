@@ -46,6 +46,24 @@ const FAR_FACADE = `
  else if(!wall){pRough=.95;}
  diffuseColor.rgb=base;}`;
 
+// Water (ground kind 14). The fraction of the kind says how near the shore it is (0 open water .. 0.45 at
+// the shore, from the tile's water map). Deep blue-green in open water, lighter and greener in the
+// shallows; drifting waves in three sizes; more mirror-like when seen across the surface than from
+// above; foam lapping at the shore; rings when it rains; ice when it snows.
+const WATER = `else {
+      float sh=clamp((vKind-14.)/.45,0.,1.),t=uTime;
+      float w1=vnoise(p*.22+vec2(t*.09,t*.05)),w2=vnoise(p*.9+vec2(-t*.21,t*.17)),w3=vnoise(p*3.1+vec2(t*.5,-t*.43));
+      float wv=w1*.55+w2*.3+w3*.15;
+      c=mix(vec3(.018,.05,.064),vec3(.07,.13,.105),smoothstep(.2,1.,sh))*(.88+.28*wv);
+      vec3 vd=normalize(vViewPosition),upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+      float fr=pow(1.-clamp(abs(dot(vd,upv)),0.,1.),4.);
+      c*=1.-.4*fr;pRough=.03+.05*w3;pEnv=1.5+3.*fr;
+      pH=(wv-.5)*.035+sin(dot(p,vec2(.6,.8))*1.1+t*1.3)*.006;
+      if(uWet>.01){vec2 cl=floor(p*1.5),f=fract(p*1.5)-.5;float ph=fract(t*.9+h21(cl));float r=length(f+(vec2(h21(cl+3.),h21(cl+7.))-.5)*.4);pH+=smoothstep(.05,0.,abs(r-ph*.45))*(1.-ph)*.012*uWet;}
+      float foam=smoothstep(.8,.97,sh+.12*(w2-.5))*smoothstep(.35,.65,vnoise(p*2.4+t*.3));
+      c=mix(c,vec3(.72,.76,.76),foam*.6);pRough=mix(pRough,.6,foam);pEnv=mix(pEnv,.8,foam);
+      float ice=uSnow*smoothstep(.25,.6,fbm(p*.05+6.));c=mix(c,vec3(.6,.66,.72)*(.9+.1*w3),ice*.85);pRough=mix(pRough,.25,ice);pH*=1.-ice*.8;}`;
+
 export function groundMaterial() {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMapIntensity: 0.22, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   // photo textures (public/textures) replace grass / asphalt / concrete when present; two scales blended to hide tiling
@@ -58,7 +76,7 @@ export function groundMaterial() {
   const WATER_AT = 'else {c=vec3(.36,.355,.34)*(.9+.1*n2);pRough=.85;}';
   if (!GROUND.includes(WATER_AT)) console.warn('groundMaterial: water branch not found in GROUND, water will look like concrete');
   const ground = GROUND.replace('\n    if(soft){', photo).replace(WATER_AT,
-    'else {float wv=vnoise(p*.35+uTime*.15)+vnoise(p*1.3-uTime*.25)*.5;c=vec3(.025,.05,.06)+vec3(.01,.02,.02)*wv;pRough=.04;pEnv=2.2;pH=wv*.02;}');
+    WATER);
   m.onBeforeCompile = (sh: Shader) => {
     sh.uniforms.uNight = U.night; sh.uniforms.uSnow = U.snow; sh.uniforms.uWet = U.wet; sh.uniforms.uTime = U.time; Object.assign(sh.uniforms, TEXU);
     Object.assign(sh.uniforms, GU);
