@@ -146,7 +146,7 @@ function drape(tris: number[][][], ys: number[], kinds: number[], P: FB, N: FB, 
     const V = [a, b, c]; const L = lift ? V.map((q) => o.lift!(q[0], q[1])) : [0, 0, 0];
     const up = L[0] > 0.001 || L[1] > 0.001 || L[2] > 0.001;
     // paving over the water beside a deck (where the deck's soft edge would slope it down to the water): left out
-    if (up && o.wet && Math.max(...L) - Math.min(...L) > 0.25 && o.wet((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3)) return;
+    if (up && o.wet && o.wet((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) && V.some((q) => BR.besideDeck(q[0], q[1]))) return;
     V.forEach((q, i) => {
       const yy = y + T.height(q[0], q[1]) + L[i]; P.push(q[0], yy, q[1]);
       if (up) liftNormal(q[0], q[1], o.lift!, NV); else T.normal(q[0], q[1], NV);
@@ -157,7 +157,7 @@ function drape(tris: number[][][], ys: number[], kinds: number[], P: FB, N: FB, 
     const Y = V.map((q, i) => T.height(q[0], q[1]) + L[i] + y);
     o.deck?.push(a[0], Y[0], a[1], b[0], Y[1], b[1], c[0], Y[2], c[1]);
     if (Math.min(...L) > 0.35) { // the underside of the deck, seen from the water
-      for (const i of [0, 2, 1]) { P.push(V[i][0], Y[i] - 0.5, V[i][1]); N.push(0, -1, 0); K.push(LC_KIND.lc_platform); }
+      for (const i of [0, 2, 1]) { P.push(V[i][0], Y[i] - 0.75, V[i][1]); N.push(0, -1, 0); K.push(LC_KIND.lc_platform); }
     }
   };
   const emit = (poly: number[][], y: number, k: number) => {
@@ -606,7 +606,8 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
       const w = MKW[t] / 2, nx = (-dz / L) * w, nz = (dx / L) * w, y = 0.058; const ns = Math.max(1, Math.ceil(L / 2)); const col = MKC[t];
       for (let s = 0; s < ns; s++) {
         const x0 = X0 + (dx * s) / ns, z0 = Z0 + (dz * s) / ns, x1 = X0 + (dx * (s + 1)) / ns, z1 = Z0 + (dz * (s + 1)) / ns;
-        const Q = (x: number, z: number) => [x, y + HL(x, z), z];
+        // on a deck the surface is cut into flat pieces, so markings sit a little higher to stay on top of it
+        const Q = (x: number, z: number) => { const l = LF ? LF(x, z) : 0; return [x, y + T.height(x, z) + l + (l > 0.01 ? 0.07 : 0), z]; };
         let a = Q(x0 + nx, z0 + nz), b = Q(x1 + nx, z1 + nz), cc = Q(x1 - nx, z1 - nz), d = Q(x0 - nx, z0 - nz);
         if ((b[0] - a[0]) * (cc[2] - a[2]) - (b[2] - a[2]) * (cc[0] - a[0]) > 0) { [a, b, cc, d] = [a, d, cc, b]; }
         T.normal((x0 + x1) / 2, (z0 + z1) / 2, NV);
@@ -713,8 +714,8 @@ function bridgeSides(b: Bridge, tris: number[][][], kinds: number[], P: FB, N: F
       const ya = HL(pa[0] - ox * 0.2, pa[1] - oz * 0.2), yc = HL(pc[0] - ox * 0.2, pc[1] - oz * 0.2);
       // over the water the face is just the deck's edge, so the span stays open underneath; on the banks it
       // goes down to the ground as a retaining wall
-      const ga = wet(pa[0], pa[1]) && ya - T.height(pa[0], pa[1]) > 1.4 ? ya - 0.9 : T.height(pa[0], pa[1]) - 0.4;
-      const gc = wet(pc[0], pc[1]) && yc - T.height(pc[0], pc[1]) > 1.4 ? yc - 0.9 : T.height(pc[0], pc[1]) - 0.4;
+      const ga = wet(pa[0], pa[1]) && ya - T.height(pa[0], pa[1]) > 1.2 ? ya - 0.75 : T.height(pa[0], pa[1]) - 0.4;
+      const gc = wet(pc[0], pc[1]) && yc - T.height(pc[0], pc[1]) > 1.2 ? yc - 0.75 : T.height(pc[0], pc[1]) - 0.4;
       const ia = [pa[0] - ox * TH, pa[1] - oz * TH], ic = [pc[0] - ox * TH, pc[1] - oz * TH];
       // outside face, from its foot up to the top of the parapet
       pushQuad(P, N, K, [pa[0], ga, pa[1]], [pc[0], gc, pc[1]], [pc[0], yc + PH, pc[1]], [pa[0], ya + PH, pa[1]], [ox, 0, oz], k);

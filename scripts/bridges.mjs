@@ -88,7 +88,7 @@ function resample(p, step) {
   return out;
 }
 
-const RAMP = 30, STEP = 1;
+const RAMP = 34, STEP = 1;
 const seen = new Set(), bridges = [];
 for (const e of edges) {
   if (seen.has(e.i)) continue;

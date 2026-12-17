@@ -67,7 +67,7 @@ const SAFEHOUSES: Record<string, { label: string; x: number; z: number }> = {
   coolidge: { label: 'Coolidge Corner loft', x: 5281.3, z: 1599.2 },
 };
 
-interface Remote { id: string; name: string; avatar: Avatar; body: RAPIER.RigidBody; collider: RAPIER.Collider; weapon: string; lookKey: string; last: THREE.Vector3; speed: number; vel: THREE.Vector3; inCar: boolean }
+interface Remote { id: string; name: string; avatar: Avatar; body: RAPIER.RigidBody; collider: RAPIER.Collider; weapon: string; lookKey: string; last: THREE.Vector3; speed: number; vel: THREE.Vector3; inCar: boolean; swim?: boolean; sink?: number }
 interface Pickup { mesh: THREE.Object3D; x: number; y: number; z: number; amount: number; unlight?: () => void }
 interface StreetPt { x: number; z: number; s: number; dir: number }
 /** Coolidge Corner Theatre (290 Harvard St, Overture address point) and the old game's start, 40 m east and 60 m south of it */
@@ -482,9 +482,10 @@ export class Game {
     const damp = 0.05 + deep * 2.5; if (Math.abs(v.body.linearDamping() - damp) > 0.01) v.body.setLinearDamping(damp);
   }
   /** how deep the player stands in water (0 on land and on bridges): the bed shelves down from the shore */
-  waterDepth(P: Player) {
-    const f = P.feet(); const d = this.streamer.shoreDist(f.x, f.z); if (d < 0) return 0;
-    if (f.y - this.streamer.terrain.height(f.x, f.z) > 0.35) return 0; // on a bridge or a boat, not in the water
+  waterDepth(P: Player) { const f = P.feet(); return this.waterDepthAt(f.x, f.y, f.z); }
+  waterDepthAt(x: number, y: number, z: number) {
+    const d = this.streamer.shoreDist(x, z); if (d < 0) return 0;
+    if (y - this.streamer.terrain.height(x, z) > 0.35) return 0; // on a bridge or a boat, not in the water
     return Math.min(1.3, 0.12 + d * 0.38);
   }
   groundY(x: number, z: number) {
@@ -1335,7 +1336,7 @@ export class Game {
       this.net.tick(dt, { p: [t.x, t.y, t.z], r: c.yaw() + Math.PI / 2, v: [lv.x, lv.y, lv.z], m: 1, veh: c.id, vq: [q.x, q.y, q.z, q.w], vm: c.T.id, vc: new THREE.Color(c.color).getHex(), hp: P.health, ar: P.armor });
     } else {
       const f = P.feet();
-      this.net.tick(dt, { p: [f.x, f.y, f.z], r: P.yaw, v: [P.vel.x, P.vel.y, P.vel.z], m: 0, w: this.weapon, a: (this.aiming ? 1 : 0) | (this.fireT > 0 ? 2 : 0) | (P.crouch ? 4 : 0), hp: P.health, ar: P.armor });
+      this.net.tick(dt, { p: [f.x, f.y, f.z], r: P.yaw, v: [P.vel.x, P.vel.y, P.vel.z], m: 0, w: this.weapon, a: (this.aiming ? 1 : 0) | (this.fireT > 0 ? 2 : 0) | (P.crouch ? 4 : 0) | (P.swimming ? 8 : 0), hp: P.health, ar: P.armor });
     }
   }
   private onNet(m: S2C) {
@@ -1370,10 +1371,15 @@ export class Game {
         const p = new THREE.Vector3(...a.p).lerp(new THREE.Vector3(...b.p), s.k);
         { const iv = p.clone().sub(r.last).divideScalar(Math.max(dt, 1e-3)); if (iv.lengthSq() > 400) iv.set(0, 0, 0); r.vel.lerp(iv, 1 - Math.exp(-10 * dt)); r.speed = Math.hypot(r.vel.x, r.vel.z); } r.last.copy(p);
         r.inCar = b.m === 1; r.avatar.root.visible = !r.inCar;
-        r.avatar.root.position.copy(p); r.avatar.root.rotation.y = lerpAngle(a.r, b.r, s.k);
+        // in the water: sink to the depth there and swim (from the swim bit, or worked out here from the water
+        // map, so it shows even through a server that doesn't pass the bit on)
+        const depth = r.inCar ? 0 : this.waterDepthAt(p.x, p.y, p.z); r.sink = (r.sink ?? 0) + (depth - (r.sink ?? 0)) * (1 - Math.exp(-8 * dt));
+        const swim = !r.inCar && (!!((b.a ?? 0) & 8) || depth > 0.95);
+        if (swim !== !!r.swim) { r.swim = swim; if (r.avatar.weaponMesh) r.avatar.weaponMesh.visible = !swim; }
+        r.avatar.root.position.copy(p); r.avatar.root.position.y -= r.sink; r.avatar.root.rotation.y = lerpAngle(a.r, b.r, s.k);
         r.body.setNextKinematicTranslation({ x: p.x, y: p.y + 0.9, z: p.z }); r.collider.setEnabled(!r.inCar);
-        if (b.w !== r.weapon) { r.weapon = b.w ?? 'fists'; r.avatar.setWeapon(weaponModel(r.weapon), r.weapon); }
-        r.avatar.animate(dt, Math.min(r.speed, 8), { grounded: Math.abs(r.vel.y) < 2.5, vy: r.vel.y, vel: r.vel, aiming: !!((b.a ?? 0) & 1), pitch: 0, crouch: !!((b.a ?? 0) & 4) });
+        if (b.w !== r.weapon) { r.weapon = b.w ?? 'fists'; r.avatar.setWeapon(weaponModel(r.weapon), r.weapon); if (r.swim && r.avatar.weaponMesh) r.avatar.weaponMesh.visible = false; }
+        r.avatar.animate(dt, Math.min(r.speed, 8), { grounded: Math.abs(r.vel.y) < 2.5, vy: r.vel.y, vel: r.vel, aiming: !!((b.a ?? 0) & 1) && !swim, pitch: 0, crouch: !!((b.a ?? 0) & 4) && !swim, swim });
       }
       for (const [id, b] of s.b.vehicles) {
         if (b.drv === this.net.you || b.owner === this.net.you) continue; const mine = this.vehicles.get(id); if (mine && !mine.remote) continue;

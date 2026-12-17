@@ -88,7 +88,7 @@ export function startServer(opts: ServerOpts = {}) {
           if (now - c.teleportT < 4000) { send(c, { t: 'correct', p: c.s.p, reason: 'moving too fast' }); return; }
           c.teleportT = now;
         }
-        c.s = { p: m.p, r: m.r, v: m.v, m: m.m === 1 ? 1 : 0, veh: m.veh, w: typeof m.w === 'string' && ownsWeapon(c.profile, m.w) ? m.w : 'fists', a: fin(m.a) ? m.a! & 7 : 0 };
+        c.s = { p: m.p, r: m.r, v: m.v, m: m.m === 1 ? 1 : 0, veh: m.veh, w: typeof m.w === 'string' && ownsWeapon(c.profile, m.w) ? m.w : 'fists', a: fin(m.a) ? m.a! & 15 : 0 };
         // health only goes down from the client's side; it goes up through use/respawn
         if (fin(m.hp)) c.hp = Math.max(0, Math.min(c.hp, m.hp!)); if (fin(m.ar)) c.ar = Math.max(0, Math.min(c.ar, m.ar!));
         if (m.m === 1 && typeof m.veh === 'string' && vec(m.vq, 4) && typeof m.vm === 'string') {

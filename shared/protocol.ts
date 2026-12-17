@@ -21,7 +21,7 @@ export interface NetPlayer {
   hp: number; ar: number;             // health, armor
   w?: string;                         // weapon in hand
   look?: PlayerLook;
-  a?: number;                         // animation state bits (1 aim, 2 fire, 4 crouch)
+  a?: number;                         // animation state bits (1 aim, 2 fire, 4 crouch, 8 swimming)
 }
 
 export interface NetVehicle {

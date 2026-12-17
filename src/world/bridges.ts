@@ -28,8 +28,9 @@ export class Bridges {
       if (!d.pts || d.pts.length < 2) continue;
       const cum = [0]; for (let i = 1; i < d.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(d.pts[i][0] - d.pts[i - 1][0], d.pts[i][1] - d.pts[i - 1][1]));
       const span = d.s1 - d.s0;
-      const hBank = Math.min(2.0, 0.6 + span * 0.03), hMid = Math.min(3.5, hBank + span * 0.015);
-      const ramp = Math.min(30, Math.max(12, hBank / 0.075));
+      // high enough to see the water under the deck even over a narrow stream
+      const hBank = Math.min(2.4, 1.5 + span * 0.03), hMid = Math.min(3.8, hBank + 0.25 + span * 0.02);
+      const ramp = Math.min(32, Math.max(16, hBank / 0.08));
       const half = d.half ?? d.hw + 3.2, edge = 1.6;
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of d.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       const r = half + edge;
@@ -66,6 +67,15 @@ export class Bridges {
     return b.hBank + (b.hMid - b.hBank) * Math.sin(Math.PI * u);
   }
 
+  /** whether (x, z) is in the soft strip beside a deck, where the raised surface falls away sideways */
+  besideDeck(x: number, z: number) {
+    const l = this.grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (!l) return false;
+    for (const b of l) {
+      if (x < b.box[0] || x > b.box[2] || z < b.box[1] || z > b.box[3]) continue;
+      const { d } = Bridges.project(b, x, z); if (d > b.half && d <= b.half + b.edge) return true;
+    }
+    return false;
+  }
   /** how far the street surface at (x, z) is raised above the terrain (0 off bridges) */
   lift(x: number, z: number) {
     const l = this.grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (!l) return 0;
