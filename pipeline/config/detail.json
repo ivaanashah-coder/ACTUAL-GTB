@@ -1,0 +1,75 @@
+{
+  "_comment": "Detail tiers. 'homes' get hand-built, walk-around models in the client (src/world/homes). 'high' districts get the detailed facade kit (window geometry, cornices, storefronts, street furniture) at close range. Points are WGS84 lon/lat; radius in metres.",
+  "homes": [
+    {
+      "id": "a",
+      "lon": -71.14135,
+      "lat": 42.30211,
+      "radius": 70
+    },
+    {
+      "id": "b",
+      "lon": -71.15038,
+      "lat": 42.29965,
+      "radius": 70
+    },
+    {
+      "id": "c",
+      "lon": -71.15126,
+      "lat": 42.30544,
+      "radius": 80
+    }
+  ],
+  "high": [
+    {
+      "label": "Coolidge Corner",
+      "place": "Coolidge Corner",
+      "radius": 420
+    },
+    {
+      "label": "Brookline Village",
+      "place": "Brookline Village",
+      "radius": 380
+    },
+    {
+      "label": "Washington Square",
+      "place": "Washington Square",
+      "radius": 300
+    },
+    {
+      "label": "JFK Crossing",
+      "place": "JFK Crossing",
+      "radius": 260
+    },
+    {
+      "label": "Longwood",
+      "place": "Longwood",
+      "radius": 450
+    },
+    {
+      "label": "Allston Village",
+      "place": "Allston Village",
+      "radius": 350
+    },
+    {
+      "label": "Packard's Corner",
+      "place": "Packard's Corner",
+      "radius": 260
+    },
+    {
+      "label": "Cleveland Circle",
+      "place": "Cleveland Circle",
+      "radius": 260
+    },
+    {
+      "label": "Audubon Circle / Fenway edge",
+      "place": "Audubon Circle",
+      "radius": 380
+    },
+    {
+      "label": "Putterham",
+      "place": "Putterham",
+      "radius": 250
+    }
+  ]
+}

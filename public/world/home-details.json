@@ -1,0 +1,97 @@
+{
+  "_comment": "Facade details for the hand-built houses. Footprint, height and roof planes come from the building data. Colours are CSS hex. frontEdge picks which footprint edge is the front. porch: portico | farmer | stoop. sidingType: clapboard | shingle | brick | stucco. entry: front | side. garage: number of bays. garrison: second floor overhangs the first. brickFront: brick street wall. deck: back deck with railing and stairs. Photo-matched fields: doorAt (0 left end to 1 right end of the front, seen from the street), stone [[from,to,topAboveFloor]], bigWindow, coveredPorch [from,to,depth], stepRails, sunporch left|right, dormer, lampPost, picketFence, ironRails, shed left|right, shrubs small|large. walk: concrete | flagstone. garageDoor colour, garageWide (one wide door), garageGlass (glass row), garageRoof (overhang), entryBay [from,to], bigTree [along 0..1, metres out].",
+  "a": {
+    "sidingType": "clapboard",
+    "siding": "#7a3530",
+    "trim": "#f7f6f1",
+    "shutters": null,
+    "door": "#f4f4f0",
+    "roof": "#45484c",
+    "foundation": "#8a8478",
+    "porch": "stoop",
+    "floors": 2,
+    "chimney": "none",
+    "entry": "front",
+    "deck": true,
+    "doorAt": 0.12,
+    "lampPost": true,
+    "shrubs": "large",
+    "stepRails": true,
+    "entryBay": [
+      0.2,
+      0.33
+    ],
+    "garage": 2,
+    "garageSide": "right",
+    "garageWide": true,
+    "garageGlass": true,
+    "garageRoof": true,
+    "garageDoor": "#4a1f27",
+    "bigTree": [
+      0.97,
+      4.5
+    ],
+    "frontEdge": 3
+  },
+  "b": {
+    "sidingType": "clapboard",
+    "siding": "#7b8070",
+    "trim": "#f6f6f2",
+    "shutters": "#3a4244",
+    "door": "#f4f4f0",
+    "roof": "#6a6d70",
+    "foundation": "#8f897e",
+    "porch": "portico",
+    "floors": 2,
+    "chimney": "none",
+    "garrison": false,
+    "garage": 1,
+    "garageSide": "left",
+    "doorAt": 0.8,
+    "stepRails": true,
+    "coveredPorch": [
+      0.3,
+      0.52,
+      1.9
+    ],
+    "stone": [
+      [
+        0.53,
+        0.68,
+        2.6
+      ]
+    ],
+    "picketFence": true,
+    "shrubs": "large",
+    "frontEdge": 3
+  },
+  "c": {
+    "sidingType": "clapboard",
+    "siding": "#ece7d8",
+    "trim": "#ffffff",
+    "shutters": "#5a4a3c",
+    "door": "#f2f0ea",
+    "roof": "#8b7560",
+    "foundation": "#8a8478",
+    "porch": "stoop",
+    "floors": 1,
+    "brickFront": false,
+    "garage": 2,
+    "chimney": "left",
+    "stone": [
+      [
+        0.0,
+        0.62,
+        0.55
+      ]
+    ],
+    "bigWindow": 0.27,
+    "doorAt": 0.55,
+    "garageSide": "right",
+    "lampPost": true,
+    "ironRails": true,
+    "shrubs": "large",
+    "walk": "flagstone",
+    "frontEdge": 4
+  }
+}

@@ -1,0 +1,994 @@
+{
+"_comment": "Real businesses around Coolidge Corner from Overture Maps places (release 2026-11-18). Used for storefront signs in the start area. Regenerate with python3 -I pipeline/scripts/showcase_places.py.",
+"center": {
+"x": 5281.3,
+"z": 1599.2
+},
+"radius": 300,
+"places": [
+{
+"n": "Coolidge Corner Clubhouse",
+"k": "bar",
+"x": 5150.8,
+"z": 1475.6
+},
+{
+"n": "At&t Store",
+"k": "shop",
+"x": 5270.2,
+"z": 1658.2
+},
+{
+"n": "The UPS Store",
+"k": "service",
+"x": 5284.4,
+"z": 1658.6
+},
+{
+"n": "United States Postal Service",
+"k": "service",
+"x": 5403.8,
+"z": 1580.7
+},
+{
+"n": "Paddy Kalish OD",
+"k": "service",
+"x": 5346.0,
+"z": 1535.8
+},
+{
+"n": "Rami's",
+"k": "food",
+"x": 5092.3,
+"z": 1461.8
+},
+{
+"n": "Pure Cold Press",
+"k": "food",
+"x": 5090.4,
+"z": 1456.9
+},
+{
+"n": "Jin's Fine Asian Cuisine Sushi Bar",
+"k": "food",
+"x": 5082.6,
+"z": 1421.1
+},
+{
+"n": "Nail Monster",
+"k": "salon",
+"x": 5087.9,
+"z": 1431.3
+},
+{
+"n": "Citizens",
+"k": "bank",
+"x": 5106.8,
+"z": 1420.1
+},
+{
+"n": "Fire Opal",
+"k": "shop",
+"x": 5106.5,
+"z": 1463.9
+},
+{
+"n": "Dellaria Salon",
+"k": "salon",
+"x": 5098.3,
+"z": 1464.1
+},
+{
+"n": "Zipper Hospital",
+"k": "service",
+"x": 5108.0,
+"z": 1470.5
+},
+{
+"n": "Buffalo Exchange",
+"k": "shop",
+"x": 5127.5,
+"z": 1479.6
+},
+{
+"n": "New England Comics",
+"k": "shop",
+"x": 5133.2,
+"z": 1472.0
+},
+{
+"n": "Giovanni Hair Design",
+"k": "salon",
+"x": 5137.0,
+"z": 1469.7
+},
+{
+"n": "BOTTEGA Fiorentina",
+"k": "food",
+"x": 5138.8,
+"z": 1461.0
+},
+{
+"n": "J.P. Licks",
+"k": "food",
+"x": 5147.0,
+"z": 1470.3
+},
+{
+"n": "Cvs",
+"k": "pharmacy",
+"x": 5289.4,
+"z": 1563.1
+},
+{
+"n": "European Wax Center",
+"k": "salon",
+"x": 5270.2,
+"z": 1569.7
+},
+{
+"n": "GameStop",
+"k": "shop",
+"x": 5273.7,
+"z": 1558.4
+},
+{
+"n": "Topdrawer",
+"k": "shop",
+"x": 5257.3,
+"z": 1560.1
+},
+{
+"n": "MiniLuxe Academy",
+"k": "salon",
+"x": 5262.0,
+"z": 1559.5
+},
+{
+"n": "Brookline Bank",
+"k": "bank",
+"x": 5247.0,
+"z": 1584.3
+},
+{
+"n": "SS Pierce Building",
+"k": "shop",
+"x": 5234.4,
+"z": 1594.7
+},
+{
+"n": "Starbucks",
+"k": "cafe",
+"x": 5246.6,
+"z": 1559.9
+},
+{
+"n": "Osaka Japanese Sushi & Steak House",
+"k": "food",
+"x": 5232.2,
+"z": 1495.9
+},
+{
+"n": "Mecha Noodle Bar",
+"k": "food",
+"x": 5229.7,
+"z": 1524.5
+},
+{
+"n": "OTTO",
+"k": "food",
+"x": 5215.5,
+"z": 1521.3
+},
+{
+"n": "PLNT Burger",
+"k": "food",
+"x": 5209.9,
+"z": 1504.0
+},
+{
+"n": "Gen Sou En",
+"k": "cafe",
+"x": 5182.8,
+"z": 1493.0
+},
+{
+"n": "T-Mobile",
+"k": "shop",
+"x": 5179.1,
+"z": 1488.7
+},
+{
+"n": "The Upper Crust Pizzeria",
+"k": "food",
+"x": 5196.0,
+"z": 1532.8
+},
+{
+"n": "Simons Shoes",
+"k": "shop",
+"x": 5191.6,
+"z": 1552.5
+},
+{
+"n": "Taco Bell",
+"k": "food",
+"x": 5232.5,
+"z": 1565.2
+},
+{
+"n": "Supercuts",
+"k": "salon",
+"x": 5208.3,
+"z": 1609.7
+},
+{
+"n": "Temptations Cafe",
+"k": "cafe",
+"x": 5190.4,
+"z": 1613.7
+},
+{
+"n": "Santander Bank Branch",
+"k": "bank",
+"x": 5243.2,
+"z": 1632.8
+},
+{
+"n": "Lee's Burgers",
+"k": "food",
+"x": 5265.2,
+"z": 1628.6
+},
+{
+"n": "AT&T",
+"k": "shop",
+"x": 5282.5,
+"z": 1636.2
+},
+{
+"n": "Michael's Deli",
+"k": "food",
+"x": 5293.2,
+"z": 1659.7
+},
+{
+"n": "Lan Feast \u5bb4\u862d",
+"k": "food",
+"x": 5284.0,
+"z": 1685.1
+},
+{
+"n": "Prairie Fire",
+"k": "food",
+"x": 5287.8,
+"z": 1700.2
+},
+{
+"n": "Thrifty Threads",
+"k": "shop",
+"x": 5253.2,
+"z": 1839.2
+},
+{
+"n": "Olba",
+"k": "food",
+"x": 5050.8,
+"z": 1715.0
+},
+{
+"n": "Emme Lash Bar",
+"k": "salon",
+"x": 5054.6,
+"z": 1703.3
+},
+{
+"n": "Boston Body Pilates",
+"k": "fitness",
+"x": 5050.8,
+"z": 1661.0
+},
+{
+"n": "Royaltea Brookline",
+"k": "food",
+"x": 5063.4,
+"z": 1638.5
+},
+{
+"n": "one zo",
+"k": "cafe",
+"x": 5086.7,
+"z": 1645.7
+},
+{
+"n": "Bab Korean Bistro",
+"k": "food",
+"x": 5091.4,
+"z": 1634.1
+},
+{
+"n": "Brookline Natural Nail",
+"k": "salon",
+"x": 5106.2,
+"z": 1640.4
+},
+{
+"n": "Paper Source",
+"k": "shop",
+"x": 5156.4,
+"z": 1675.2
+},
+{
+"n": "Party Favors - A Family Tradition",
+"k": "food",
+"x": 5161.2,
+"z": 1618.0
+},
+{
+"n": "Chase Bank",
+"k": "bank",
+"x": 5142.0,
+"z": 1632.4
+},
+{
+"n": "Club Pilates",
+"k": "fitness",
+"x": 5144.2,
+"z": 1610.8
+},
+{
+"n": "Seven Subs",
+"k": "food",
+"x": 5131.3,
+"z": 1621.4
+},
+{
+"n": "Hamilton Restaurant & Bar",
+"k": "food",
+"x": 5118.1,
+"z": 1634.5
+},
+{
+"n": "CVS Pharmacy",
+"k": "shop",
+"x": 5166.2,
+"z": 1516.3
+},
+{
+"n": "Maruichi Japanese Food & Deli",
+"k": "market",
+"x": 5148.9,
+"z": 1503.6
+},
+{
+"n": "BELL86",
+"k": "food",
+"x": 5128.2,
+"z": 1489.6
+},
+{
+"n": "Friar Tuck's Comics & Collectibles",
+"k": "shop",
+"x": 5116.8,
+"z": 1497.2
+},
+{
+"n": "When Pigs Fly",
+"k": "food",
+"x": 5049.6,
+"z": 1645.7
+},
+{
+"n": "Bellacquer",
+"k": "salon",
+"x": 5033.2,
+"z": 1710.5
+},
+{
+"n": "Mattress Firm",
+"k": "shop",
+"x": 5038.3,
+"z": 1712.5
+},
+{
+"n": "Fugakyu Japanese Cuisine",
+"k": "food",
+"x": 5419.8,
+"z": 1504.4
+},
+{
+"n": "Millennium Nails",
+"k": "salon",
+"x": 5312.6,
+"z": 1886.6
+},
+{
+"n": "Harvard Cleaners",
+"k": "service",
+"x": 5302.9,
+"z": 1766.5
+},
+{
+"n": "LaMei Hot Pot",
+"k": "food",
+"x": 5309.2,
+"z": 1753.1
+},
+{
+"n": "Walter's Jewelry",
+"k": "shop",
+"x": 5303.5,
+"z": 1734.9
+},
+{
+"n": "Pho Lemongrass",
+"k": "food",
+"x": 5317.4,
+"z": 1721.4
+},
+{
+"n": "Bruegger's Bagels",
+"k": "food",
+"x": 5317.4,
+"z": 1684.1
+},
+{
+"n": "Trader Joe's",
+"k": "market",
+"x": 5339.4,
+"z": 1612.2
+},
+{
+"n": "Dumpling Daughter",
+"k": "food",
+"x": 5353.2,
+"z": 1626.2
+},
+{
+"n": "Flake Bakery",
+"k": "food",
+"x": 5356.0,
+"z": 1545.1
+},
+{
+"n": "Teehee",
+"k": "shop",
+"x": 5382.4,
+"z": 1586.4
+},
+{
+"n": "Boston Yoga Union - Coolidge",
+"k": "fitness",
+"x": 5391.5,
+"z": 1601.9
+},
+{
+"n": "Los Amigos Taqueria",
+"k": "food",
+"x": 5341.9,
+"z": 1539.4
+},
+{
+"n": "Coolidge Corner Wine & Spirits",
+"k": "market",
+"x": 5346.9,
+"z": 1547.2
+},
+{
+"n": "Mint Julep",
+"k": "shop",
+"x": 5342.2,
+"z": 1554.6
+},
+{
+"n": "LensCrafters",
+"k": "shop",
+"x": 5310.1,
+"z": 1556.3
+},
+{
+"n": "Dunkin'",
+"k": "cafe",
+"x": 5304.8,
+"z": 1569.4
+},
+{
+"n": "Zaftigs Delicatessen",
+"k": "food",
+"x": 5081.3,
+"z": 1412.4
+},
+{
+"n": "Coolidge Corner Info",
+"k": "shop",
+"x": 5228.1,
+"z": 1532.8
+},
+{
+"n": "Maruichi Select",
+"k": "food",
+"x": 5193.5,
+"z": 1494.7
+},
+{
+"n": "The Beauty Studio",
+"k": "salon",
+"x": 5059.0,
+"z": 1657.6
+},
+{
+"n": "BARE Blends",
+"k": "cafe",
+"x": 5318.9,
+"z": 1552.3
+},
+{
+"n": "Jimmy John's",
+"k": "food",
+"x": 5304.8,
+"z": 1553.1
+},
+{
+"n": "Healthworks Coolidge Corner",
+"k": "fitness",
+"x": 5093.0,
+"z": 1429.8
+},
+{
+"n": "Paris Creperie",
+"k": "food",
+"x": 5226.5,
+"z": 1556.9
+},
+{
+"n": "MAGURO Sushi Thai Ramen",
+"k": "food",
+"x": 5252.0,
+"z": 1635.3
+},
+{
+"n": "U Sushi",
+"k": "food",
+"x": 5033.9,
+"z": 1716.3
+},
+{
+"n": "Body & Brain Yoga Tai Chi",
+"k": "fitness",
+"x": 5330.6,
+"z": 1733.2
+},
+{
+"n": "Coolidge Corner MBTA Station - Green Line",
+"k": "transit",
+"x": 5314.5,
+"z": 1594.7
+},
+{
+"n": "Miraku Boston",
+"k": "food",
+"x": 5153.3,
+"z": 1438.1
+},
+{
+"n": "Brookline Booksmith",
+"k": "shop",
+"x": 5245.7,
+"z": 1549.3
+},
+{
+"n": "Bar Lunette",
+"k": "bar",
+"x": 5221.2,
+"z": 1557.8
+},
+{
+"n": "CVS Beauty",
+"k": "pharmacy",
+"x": 5168.4,
+"z": 1520.5
+},
+{
+"n": "Grainne O'Malley's Tavern",
+"k": "bar",
+"x": 5321.1,
+"z": 1870.5
+},
+{
+"n": "Tiny Hanger",
+"k": "shop",
+"x": 5111.8,
+"z": 1472.8
+},
+{
+"n": "Praise Shadows Art Gallery",
+"k": "shop",
+"x": 5154.9,
+"z": 1463.9
+},
+{
+"n": "Coolidge Corner Theatre",
+"k": "theatre",
+"x": 5184.7,
+"z": 1543.8
+},
+{
+"n": "Goldsmith Co.",
+"k": "shop",
+"x": 5043.9,
+"z": 1644.2
+},
+{
+"n": "Wild Goose Chase",
+"k": "shop",
+"x": 5216.2,
+"z": 1663.3
+},
+{
+"n": "Maksou Dry Cut",
+"k": "salon",
+"x": 5104.9,
+"z": 1486.8
+},
+{
+"n": "Dream Salon",
+"k": "salon",
+"x": 5281.5,
+"z": 1563.1
+},
+{
+"n": "Mr. Sushi",
+"k": "food",
+"x": 5121.9,
+"z": 1455.7
+},
+{
+"n": "Magic Beans - Brookline",
+"k": "shop",
+"x": 5135.7,
+"z": 1475.4
+},
+{
+"n": "RadioShack",
+"k": "shop",
+"x": 5247.9,
+"z": 1594.7
+},
+{
+"n": "VOM FASS Brookline",
+"k": "market",
+"x": 5187.6,
+"z": 1499.7
+},
+{
+"n": "McDonald's",
+"k": "food",
+"x": 5188.5,
+"z": 1486.0
+},
+{
+"n": "Peet's Coffee & Tea",
+"k": "cafe",
+"x": 5226.8,
+"z": 1545.1
+},
+{
+"n": "Dependable Cleaners",
+"k": "service",
+"x": 5233.1,
+"z": 1549.7
+},
+{
+"n": "Amazing Lash Studio",
+"k": "salon",
+"x": 5221.8,
+"z": 1601.6
+},
+{
+"n": "Wavelengths",
+"k": "salon",
+"x": 5222.1,
+"z": 1662.9
+},
+{
+"n": "Vitamin World",
+"k": "market",
+"x": 5208.6,
+"z": 1646.4
+},
+{
+"n": "Century Bank",
+"k": "bank",
+"x": 5179.4,
+"z": 1616.7
+},
+{
+"n": "GPS Wine & Spirits",
+"k": "market",
+"x": 5260.5,
+"z": 1623.5
+},
+{
+"n": "Curry House",
+"k": "food",
+"x": 5252.6,
+"z": 1644.2
+},
+{
+"n": "Pure Barre Brookline",
+"k": "fitness",
+"x": 5260.2,
+"z": 1656.9
+},
+{
+"n": "Webster Bank",
+"k": "bank",
+"x": 5274.6,
+"z": 1620.1
+},
+{
+"n": "Purple mango",
+"k": "cafe",
+"x": 5291.6,
+"z": 1680.7
+},
+{
+"n": "Shaking Crab",
+"k": "food",
+"x": 5288.8,
+"z": 1693.0
+},
+{
+"n": "Down Under Yoga",
+"k": "fitness",
+"x": 5150.2,
+"z": 1809.5
+},
+{
+"n": "Victor's Cafe",
+"k": "cafe",
+"x": 5055.2,
+"z": 1711.6
+},
+{
+"n": "Get in Shape for Women",
+"k": "fitness",
+"x": 5073.8,
+"z": 1702.1
+},
+{
+"n": "Vintage Jewelry and Modern Boutique",
+"k": "shop",
+"x": 5063.4,
+"z": 1659.3
+},
+{
+"n": "ThreadAway",
+"k": "salon",
+"x": 5060.0,
+"z": 1648.0
+},
+{
+"n": "J Earleys' Hair",
+"k": "salon",
+"x": 5058.1,
+"z": 1640.6
+},
+{
+"n": "Skin With Care",
+"k": "salon",
+"x": 5110.6,
+"z": 1638.9
+},
+{
+"n": "RushMyPassport in FedEx Office",
+"k": "service",
+"x": 5110.6,
+"z": 1647.6
+},
+{
+"n": "UPS Access Point location",
+"k": "service",
+"x": 5147.6,
+"z": 1527.9
+},
+{
+"n": "Michael's Salon",
+"k": "salon",
+"x": 5110.9,
+"z": 1492.1
+},
+{
+"n": "Pizzeria Dante",
+"k": "food",
+"x": 4992.4,
+"z": 1669.4
+},
+{
+"n": "SAS Shoes",
+"k": "shop",
+"x": 5035.8,
+"z": 1657.2
+},
+{
+"n": "Contact Eye Care",
+"k": "service",
+"x": 5035.1,
+"z": 1665.0
+},
+{
+"n": "Kawa",
+"k": "food",
+"x": 5425.5,
+"z": 1509.9
+},
+{
+"n": "Bodyscapes Fitness",
+"k": "fitness",
+"x": 5443.7,
+"z": 1582.4
+},
+{
+"n": "Beauty Master Salon and Supply",
+"k": "salon",
+"x": 5320.8,
+"z": 1880.7
+},
+{
+"n": "Corrib Pub Restaurant",
+"k": "bar",
+"x": 5304.8,
+"z": 1872.6
+},
+{
+"n": "Chef Chow's House",
+"k": "food",
+"x": 5314.8,
+"z": 1756.5
+},
+{
+"n": "Dahn Yoga & Healing",
+"k": "fitness",
+"x": 5319.2,
+"z": 1754.0
+},
+{
+"n": "SS Roofing Boston",
+"k": "shop",
+"x": 5350.7,
+"z": 1615.0
+},
+{
+"n": "Neena's Lighting",
+"k": "shop",
+"x": 5355.1,
+"z": 1606.9
+},
+{
+"n": "Tsunami",
+"k": "food",
+"x": 5385.2,
+"z": 1491.7
+},
+{
+"n": "Boca Grande Taqueria",
+"k": "food",
+"x": 5363.6,
+"z": 1534.5
+},
+{
+"n": "Brookline Grown",
+"k": "market",
+"x": 5370.2,
+"z": 1491.7
+},
+{
+"n": "Boston Private",
+"k": "bank",
+"x": 5350.4,
+"z": 1597.2
+},
+{
+"n": "Finale Park Plaza",
+"k": "food",
+"x": 5313.9,
+"z": 1558.9
+},
+{
+"n": "Modern Pilates",
+"k": "fitness",
+"x": 5299.1,
+"z": 1522.4
+},
+{
+"n": "Alexander Salon",
+"k": "salon",
+"x": 5315.8,
+"z": 1780.3
+},
+{
+"n": "Allium Market",
+"k": "market",
+"x": 5238.2,
+"z": 1588.3
+},
+{
+"n": "Zenna",
+"k": "food",
+"x": 5099.6,
+"z": 1628.6
+},
+{
+"n": "Lady Grace Stores Inc",
+"k": "shop",
+"x": 5147.0,
+"z": 1637.9
+},
+{
+"n": "Boston International Travel",
+"k": "service",
+"x": 5208.0,
+"z": 1597.0
+},
+{
+"n": "Verizon",
+"k": "shop",
+"x": 5239.4,
+"z": 1592.7
+},
+{
+"n": "Shah's Halal Food",
+"k": "food",
+"x": 5054.0,
+"z": 1598.5
+},
+{
+"n": "Downtown Shooz",
+"k": "shop",
+"x": 5177.8,
+"z": 1479.8
+},
+{
+"n": "Second Time Around",
+"k": "shop",
+"x": 5255.1,
+"z": 1570.9
+},
+{
+"n": "Shawarma King",
+"k": "food",
+"x": 5049.0,
+"z": 1709.3
+},
+{
+"n": "School Portraits by Lisa",
+"k": "shop",
+"x": 5365.4,
+"z": 1358.2
+},
+{
+"n": "Pilates of Brookline",
+"k": "fitness",
+"x": 5063.4,
+"z": 1713.9
+},
+{
+"n": "Boston Open Screen",
+"k": "theatre",
+"x": 5181.0,
+"z": 1542.1
+},
+{
+"n": "Cupcake Therapy (pre-orders Only)",
+"k": "food",
+"x": 5264.2,
+"z": 1816.1
+},
+{
+"n": "Arcade Building-Brookline, Ma",
+"k": "shop",
+"x": 5096.7,
+"z": 1492.3
+}
+]
+}

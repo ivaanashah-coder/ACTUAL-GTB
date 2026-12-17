@@ -1,0 +1,6 @@
+numpy>=1.26
+shapely>=2.0
+pyproj>=3.6
+pyarrow>=15      # only for the Overture expansion source
+mapbox_earcut>=1.0
+pillow>=10       # texture baking

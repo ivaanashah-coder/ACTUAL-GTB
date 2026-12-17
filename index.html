@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Grand Theft Brookline</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚗</text></svg>" />
+  <style>
+    :root { color-scheme: dark; font-family: "Inter", system-ui, -apple-system, Segoe UI, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0d1014; color: #eef0f2; display: grid; place-items: center; overflow: hidden; }
+    .bg { position: fixed; inset: -40px; background: url('./world/overview.webp') center/cover; filter: blur(3px) saturate(0.7) brightness(0.35); transform: scale(1.05); }
+    main { position: relative; width: min(980px, 92vw); padding: 40px 0; }
+    .kicker { letter-spacing: .28em; text-transform: uppercase; font-size: 12px; color: #c8b27a; }
+    h1 { font-size: clamp(40px, 7vw, 76px); line-height: .95; margin: 10px 0 8px; font-weight: 900; letter-spacing: -.02em; }
+    .sub { color: #b9c0c8; margin: 0 0 34px; font-size: 17px; }
+    .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 720px) { .pick { grid-template-columns: 1fr; } }
+    a.card { display: flex; flex-direction: column; gap: 10px; padding: 26px; border-radius: 18px; text-decoration: none; color: inherit; background: rgba(20, 24, 30, .78);
+      border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(8px); transition: transform .15s ease, border-color .15s ease, background .15s ease; min-height: 250px; }
+    a.card:hover, a.card:focus-visible { transform: translateY(-3px); border-color: #c8b27a; background: rgba(26, 31, 39, .88); outline: none; }
+    .tag { align-self: flex-start; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; padding: 4px 9px; border-radius: 99px; background: rgba(255,255,255,.08); color: #d7dbe0; }
+    .card.new .tag { background: #c8b27a; color: #15120a; font-weight: 700; }
+    h2 { margin: 4px 0 0; font-size: 28px; }
+    .card p { margin: 0; color: #aab2bb; line-height: 1.5; font-size: 15px; }
+    .card ul { margin: 2px 0 0; padding-left: 18px; color: #c9cfd5; font-size: 14px; line-height: 1.6; }
+    .go { margin-top: auto; font-weight: 700; color: #c8b27a; }
+    footer { margin-top: 28px; color: #7d8791; font-size: 12.5px; line-height: 1.6; }
+    footer a { color: #a9b3bd; }
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+  <main>
+    <div class="kicker">Brookline, Massachusetts</div>
+    <h1>Grand Theft<br>Brookline</h1>
+    <p class="sub">Pick a version to play.</p>
+    <div class="pick">
+      <a class="card" href="./classic/index.html">
+        <span class="tag">The original</span>
+        <h2>Ivaan's version</h2>
+        <p>The game as Ivaan built it, kept exactly as it was.</p>
+        <ul><li>Traffic, pedestrians and police</li><li>Jobs, wanted level and the trolley</li><li>All of Brookline in one file</li></ul>
+        <span class="go">Play Ivaan's version →</span>
+      </a>
+      <a class="card new" href="./play.html">
+        <span class="tag">New</span>
+        <h2>New version</h2>
+        <p>Rebuilt on Ivaan's map with real physics, streaming and online play.</p>
+        <ul><li>Detailed homes you can walk around</li><li>Real car physics, upgrades and paint</li><li>Shop on <b>I</b>: weapons, ammo, cars, clothes</li><li>One shared public city and private rooms for up to 8 players</li></ul>
+        <span class="go">Play the new version →</span>
+      </a>
+    </div>
+    <footer>Map data © OpenStreetMap contributors and Overture Maps. Georges Island from the City of Boston 3D model. Ivaan's original game is unchanged in <a href="./classic/index.html">/classic</a>.</footer>
+  </main>
+</body>
+</html>

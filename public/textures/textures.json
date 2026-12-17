@@ -1,0 +1,37 @@
+{
+  "grass": {
+    "file": "grass.webp",
+    "metres": 4,
+    "normal": "grass_normal.webp"
+  },
+  "asphalt": {
+    "file": "asphalt.webp",
+    "metres": 6,
+    "normal": "asphalt_normal.webp"
+  },
+  "concrete": {
+    "file": "concrete.webp",
+    "metres": 3,
+    "normal": "concrete_normal.webp"
+  },
+  "brick": {
+    "file": "brick.webp",
+    "metres": 1.2,
+    "normal": "brick_normal.webp"
+  },
+  "siding": {
+    "file": "siding.webp",
+    "metres": 1.2,
+    "normal": "siding_normal.webp"
+  },
+  "shingles": {
+    "file": "shingles.webp",
+    "metres": 3.5,
+    "normal": "shingles_normal.webp"
+  },
+  "wood": {
+    "file": "wood.webp",
+    "metres": 1.2,
+    "normal": "wood_normal.webp"
+  }
+}
