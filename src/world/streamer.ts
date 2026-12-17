@@ -8,11 +8,13 @@ import { Bridges } from './bridges';
 import { unpack } from '../core/binfmt';
 import { Physics, RAPIER, quatY, G as CG, groups } from '../physics/physics';
 import { glow } from '../render/glowPools';
-import { treeModels, farTree, leafTexture, lampModel, signalModel, propModels, PROP_SOLID } from './props';
+import { treeModels, farTree, leafTexture, lampModel, signalModel, propModels, PROP_SOLID, snowPile } from './props';
 import { CAR_TYPES, buildCarModel, wheelGeo, paintMaterial, glassMat, trimMat } from '../vehicles/carModels';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from '../core/math';
 import { splitCells, gridKey, CELL_STRIDE, type Cells } from './cells';
+import { prismArrays } from './prisms';
+import { buildEdge, type EdgeData } from './edge';
 
 export interface TileInfo { f: string; tx: number; tz: number; cx: number; cz: number; n: number; kb: number }
 export interface World { tiles: TileInfo[]; bounds: number[]; kinds: any; homeSites: any[]; pois: any; regions: any[]; tileSize: number; detailZones: any[]; credits: string[]; report: any }
@@ -179,49 +181,21 @@ export class Streamer {
     // far city: every building as a simplified prism
     const buf = await (await fetch(this.base + 'far.bin')).arrayBuffer();
     const { header, arrays } = unpack(buf);
-    const ring = arrays.ring as Int32Array, pt = arrays.pt as Uint16Array, info = arrays.info as Float32Array, col = arrays.col as Int32Array;
-    const off = header.offset ?? -200, sc = header.scale ?? 0.25;
-    const P: number[] = [], N: number[] = [], C: number[] = [], Wl: number[] = [], I: number[] = [], B: number[] = [];
-    const nb = ring.length / 2;
-    for (let b = 0; b < nb; b++) {
-      const ps = ring[b * 2], pn = ring[b * 2 + 1];
-      const h = info[b * 4], gnd = info[b * 4 + 1], rh = info[b * 4 + 3];
-      const fac = col[b * 3], rc = col[b * 3 + 1], style = col[b * 3 + 2] & 255, roof = col[b * 3 + 2] >> 8;
-      const xs: number[] = [], zs: number[] = []; let cxs = 0, czs = 0;
-      for (let v = 0; v < pn; v++) { const x = pt[(ps + v) * 2] * sc + off, z = pt[(ps + v) * 2 + 1] * sc + off; xs.push(x); zs.push(z); cxs += x; czs += z; }
-      cxs /= pn; czs /= pn;
-      let area = 0; for (let v = 0; v < pn; v++) { const u = (v + 1) % pn; area += xs[v] * zs[u] - xs[u] * zs[v]; }
-      const ccw = area > 0; // in x-east/z-south a positive shoelace means clockwise seen from above
-      const eave = roof === 0 ? h : Math.max(2.6, h - rh);
-      const fr = ((fac >> 16) & 255) / 255, fg = ((fac >> 8) & 255) / 255, fb = (fac & 255) / 255;
-      const rr = ((rc >> 16) & 255) / 255, rg = ((rc >> 8) & 255) / 255, rbb = (rc & 255) / 255;
-      const seed = hash(b * 1.37) * 100;
-      let along = 0;
-      for (let v = 0; v < pn; v++) {
-        const u = (v + 1) % pn; let ax = xs[v], az = zs[v], bx = xs[u], bz = zs[u];
-        if (ccw) { [ax, bx] = [bx, ax]; [az, bz] = [bz, az]; }
-        const len = Math.hypot(bx - ax, bz - az); if (len < 0.05) continue;
-        const nx = (bz - az) / len, nz = -(bx - ax) / len;
-        const y0 = gnd - 1.5, y1 = gnd + eave;
-        const quad = [[ax, y0, az, 0], [bx, y0, bz, len], [bx, y1, bz, len], [ax, y0, az, 0], [bx, y1, bz, len], [ax, y1, az, 0]];
-        for (const q of quad) { P.push(q[0], q[1], q[2]); N.push(nx, 0, nz); C.push(fr, fg, fb); Wl.push(along + q[3], czs); I.push(style, along + q[3], seed, gnd); B.push(cxs); }
-        along += len;
-      }
-      // roof: fan from centroid, raised to a point for pitched roofs
-      const top = gnd + eave, apex = roof === 0 ? top : gnd + h;
-      for (let v = 0; v < pn; v++) {
-        const u = (v + 1) % pn; const tri = ccw ? [[xs[u], zs[u]], [xs[v], zs[v]]] : [[xs[v], zs[v]], [xs[u], zs[u]]];
-        const a = new THREE.Vector3(tri[0][0], top, tri[0][1]), bb = new THREE.Vector3(tri[1][0], top, tri[1][1]), c = new THREE.Vector3(cxs, apex, czs);
-        const n = new THREE.Vector3().subVectors(c, a).cross(new THREE.Vector3().subVectors(bb, a)).normalize(); if (n.y < 0) n.negate();
-        for (const p of [a, c, bb]) { P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); C.push(rr, rg, rbb); Wl.push(0, czs); I.push(style, 0, seed, gnd); B.push(cxs); }
-      }
-    }
+    const { P, N, C, Wl, I, B } = prismArrays(header, arrays);
     const fg2 = new THREE.BufferGeometry();
     fg2.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg2.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); fg2.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     fg2.setAttribute('aWall', new THREE.Float32BufferAttribute(Wl, 2)); fg2.setAttribute('aInfo', new THREE.Float32BufferAttribute(I, 4)); fg2.setAttribute('aBase', new THREE.Float32BufferAttribute(B, 1));
     // one piece per 500 m tile, by the building's centre: the same test the shader uses to hide it
     const at = (v: number) => tile(B[v], Wl[v * 2 + 1]); const parts = splitCells(P, (t) => at(t * 3));
     cellMeshes(fg2, parts, buildingMaterial({ far: true })).forEach((m, i) => this.addFar(m, 'farCity', [at(parts.index[parts.cells[i * CELL_STRIDE]])]));
+    await this.buildEdge();
+  }
+  /** barriers, road blocks and the city beyond the map's edge (edge.ts) */
+  edgeColliders: RAPIER.Collider[] = [];
+  private async buildEdge() {
+    const E = await fetch(this.base + 'edge.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) as EdgeData | null; if (!E) return;
+    const bd = await fetch(this.base + 'backdrop.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    this.edgeColliders = buildEdge(this.root, this.terrain, this.physics, E, bd);
   }
   /** a piece of the far scenery and the tiles that replace it (-1: off the tile map, never replaced) */
   private addFar(mesh: THREE.Mesh, name: string, tiles: number[]) { mesh.name = name; this.root.add(mesh); this.farTiles.push({ mesh, tiles }); }
@@ -237,6 +211,7 @@ export class Streamer {
     this.pools.lamp = new Pool(this.root, lamp.pole, metal, 1000); this.pools.lampHead = new Pool(this.root, lamp.head, this.lampHead, 1000, false);
     const sig = signalModel();
     this.pools.sig = new Pool(this.root, sig.pole, metal, 300);
+    { const sp = snowPile(U); this.pools.snow = new Pool(this.root, sp.geo, sp.mat, 2000, false); }
     for (const k of ['red', 'amber', 'green'] as const) { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.2, toneMapped: false }); this.sigMats.push(m); this.pools['sig_' + k] = new Pool(this.root, sig[k], m, 300, false); }
     const props = propModels(this.world.kinds.props); const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 });
     this.propPools = props.map((g) => new Pool(this.root, g, propMat, 200));
@@ -260,12 +235,13 @@ export class Streamer {
     this.dirty = false; this.lastPoolFocus.copy(focus);
     const ready = [...this.tiles.values()].filter((t) => t.state === 'ready' && t.data);
     const NEAR = this.lod.tree ** 2, SH = this.lod.treeShadow ** 2, CAR = this.lod.car ** 2, FARCAR = this.lod.farCar ** 2;
-    const count = (k: string) => ready.reduce((a, t) => a + t.data[k].length / 6, 0);
+    const count = (k: string) => ready.reduce((a, t) => a + (t.data[k]?.length ?? 0) / 6, 0);
     const nt = count('iTree'); for (let i = 0; i < 4; i++) for (const sh of ['', 'n']) { this.pools['trunk' + sh + i].begin(nt); this.pools['leaf' + sh + i].begin(nt); } this.pools.farTree.begin(nt);
     const nl = count('iLamp'); this.pools.lamp.begin(nl); this.pools.lampHead.begin(nl);
     glow.lamps.length = 0;
     const ns = count('iSig'); for (const k of ['sig', 'sig_red', 'sig_amber', 'sig_green']) this.pools[k].begin(ns);
     for (const p of this.propPools) p.begin(count('iProp'));
+    this.snowOn = U.snow.value > 0.01; this.pools.snow.begin(this.snowOn ? count('iSnow') : 0);
     { const n = count('iCar'); for (const c of this.carPools) { c.paint.begin(n); c.glass.begin(n); c.trim.begin(n); } this.farCars.begin(n); }
     for (const t of ready) {
       const D = t.data;
@@ -279,6 +255,8 @@ export class Streamer {
       }
       const lp = D.iLamp as Float32Array;
       for (let i = 0; i < lp.length; i += 6) { this.pools.lamp.push(lp[i], lp[i + 1], lp[i + 2], lp[i + 3]); this.pools.lampHead.push(lp[i], lp[i + 1], lp[i + 2], lp[i + 3]); glow.lamps.push({ x: lp[i], y: lp[i + 1] + 3.9, z: lp[i + 2], s: 24 }); }
+      const sp = D.iSnow as Float32Array | undefined;
+      if (this.snowOn && sp) for (let i = 0; i < sp.length; i += 6) { const d2 = (sp[i] - focus.x) ** 2 + (sp[i + 2] - focus.z) ** 2; if (d2 < 360 * 360) this.pools.snow.push(sp[i], sp[i + 1], sp[i + 2], sp[i + 3], sp[i + 4]); }
       const sg = D.iSig as Float32Array;
       for (let i = 0; i < sg.length; i += 6) for (const k of ['sig', 'sig_red', 'sig_amber', 'sig_green']) this.pools[k].push(sg[i], sg[i + 1], sg[i + 2], sg[i + 3]);
       for (const p of t.props) this.propPools[p.k]?.push(p.x, p.y, p.z, p.rot);
@@ -309,7 +287,10 @@ export class Streamer {
   }
 
   // ------------------------------------------------------------------ tile lifecycle
+  /** whether the snow banks are laid out (they are while it snows; the pools are rebuilt when that changes) */
+  private snowOn = false;
   update(focus: THREE.Vector3, dt: number, night: number, time: number) {
+    if ((U.snow.value > 0.01) !== this.snowOn) this.dirty = true;
     const T = 500; const ftx = focus.x / T, ftz = focus.z / T;
     const R = this.radius;
     const want = new Set<string>();

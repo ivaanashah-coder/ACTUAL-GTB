@@ -114,6 +114,26 @@ export function treeModels(): TreeModel[] {
 /** cheap far tree: a small leaf-card crown on the same material as the near trees */
 export function farTree() { return leafCards(3, 3.1, 6.4, 26, 0x4a7a2c); }
 
+/** a ploughed snow bank along a kerb: a lumpy mound about 2.4 m long, long along z, greyer at the foot.
+ *  The material grows it from nothing with the snow (U.snow), so it needs no rebuild when the weather turns. */
+export function snowPile(U: { snow: { value: number } }) {
+  const g = new THREE.IcosahedronGeometry(1, 3); const p = g.attributes.position as THREE.BufferAttribute; const col: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = 1 + 0.18 * Math.sin(x * 5.1 + z * 3.7) + 0.12 * Math.sin(z * 9.3 - x * 2.2) + 0.08 * Math.sin(y * 11.0 + x * 7.0);
+    x *= 0.6 * n; z *= 1.45 * n; y = Math.max(-0.05, y) * 0.55 * n;
+    p.setXYZ(i, x, y, z); const k = Math.min(1, Math.max(0, y / 0.25)); col.push(0.72 + 0.26 * k, 0.73 + 0.26 * k, 0.75 + 0.25 * k);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSnow = U.snow;
+    sh.vertexShader = 'uniform float uSnow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed*=smoothstep(.12,.85,uSnow);');
+  };
+  m.customProgramCacheKey = () => 'gtb-snowpile';
+  return { geo: g, mat: m };
+}
+
 export function lampModel() {
   // Boston acorn-style lamp post
   const pole = merge([cyl(0.09, 0.13, 3.6, 0, 0, 0, 0x1d2521, 10), cyl(0.18, 0.18, 0.35, 0, 0, 0, 0x1d2521, 10), cyl(0.15, 0.08, 0.15, 0, 3.6, 0, 0x1d2521, 10)]);

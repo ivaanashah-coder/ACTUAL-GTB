@@ -43,7 +43,7 @@ export class Player {
     if (this.inVehicle || this.dead) return;
     this.prev.copy(this.cur);
     let speed = inp.crouch ? 1.8 : inp.sprint ? 7.2 * (1 + 0.025 * this.fit) : 4.2;
-    if (this.swimming) speed = (inp.sprint ? 2.7 : 1.6) * (1 + 0.02 * this.fit);
+    if (this.swimming) speed = (inp.sprint ? 3.3 : 1.5) * (1 + 0.02 * this.fit); // W W: sprint the crawl
     else if (this.water > 0.25) speed *= 1 - 0.45 * (this.water / 1.3); // wading
     const fx = Math.sin(inp.camYaw), fz = Math.cos(inp.camYaw);
     let mx = fx * inp.fwd - fz * inp.right, mz = fz * inp.fwd + fx * inp.right;

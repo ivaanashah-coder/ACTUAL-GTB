@@ -13,16 +13,18 @@ export const U = {
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
 
-export function buildingMaterial(opts: { far?: boolean } = {}) {
+/** far: the simplified far-city look, hidden where detailed tiles are loaded unless `keep` (the city past the map's edge) */
+export function buildingMaterial(opts: { far?: boolean; keep?: boolean } = {}) {
+  const mask = opts.far && !opts.keep;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.FrontSide, envMapIntensity: 0.6 });
   m.onBeforeCompile = (sh: Shader) => {
     sh.uniforms.uNight = U.night; sh.uniforms.uSnow = U.snow; sh.uniforms.uTileMask = U.tileMask;
     Object.assign(sh.uniforms, GU);
     sh.vertexShader = 'attribute vec2 aWall;attribute vec4 aInfo;attribute float aBase;varying vec2 vWall;varying vec4 vInfo;varying vec3 vWP;varying vec3 vWN;varying float vBase;\n'
-      + (opts.far ? 'uniform sampler2D uTileMask;\n' : '')
+      + (mask ? 'uniform sampler2D uTileMask;\n' : '')
       + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vWall=aWall;vInfo=aInfo;vBase=aBase;vWP=(modelMatrix*vec4(transformed,1.0)).xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);`)
-        .replace('#include <project_vertex>', opts.far ? `#include <project_vertex>
+        .replace('#include <project_vertex>', mask ? `#include <project_vertex>
 {ivec2 tc=ivec2(floor(aBase/500.),floor(aWall.y/500.));if(tc.x>=0&&tc.y>=0&&tc.x<32&&tc.y<32&&texelFetch(uTileMask,tc,0).r>.5)gl_Position=vec4(2.,2.,2.,1.);}` : '#include <project_vertex>');
     sh.fragmentShader = 'uniform float uNight;uniform float uSnow;varying vec2 vWall;varying vec4 vInfo;varying vec3 vWP;varying vec3 vWN;varying float vBase;\n' + NOISE + BUMPF + GLOW_GLSL
       + 'float pRough=.85,pMetal=0.,pH=0.;vec3 pEmis=vec3(0.);\n'
@@ -33,7 +35,7 @@ vWall=aWall;vInfo=aInfo;vBase=aBase;vWP=(modelMatrix*vec4(transformed,1.0)).xyz;
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpN(normal,pH,-vViewPosition,faceDirection);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=pEmis;if(uGlowOn>0.)totalEmissiveRadiance+=diffuseColor.rgb*glowAt(vWP,normalize(vWN));');
   };
-  m.customProgramCacheKey = () => (opts.far ? 'gtb-bld-far' : 'gtb-bld');
+  m.customProgramCacheKey = () => (opts.far ? (mask ? 'gtb-bld-far' : 'gtb-bld-far-keep') : 'gtb-bld');
   return m;
 }
 

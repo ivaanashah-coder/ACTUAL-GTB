@@ -481,6 +481,26 @@ export class Game {
     const deep = d < 0 || p.y - this.streamer.terrain.height(p.x, p.z) > 1.5 ? 0 : Math.min(1, Math.max(0, (d - 1.5) / 3));
     const damp = 0.05 + deep * 2.5; if (Math.abs(v.body.linearDamping() - damp) > 0.01) v.body.setLinearDamping(damp);
   }
+  /** splashes and ripples around the player in the water */
+  private swimFx = { ph: 0, kick: 0, ring: 0, lastWater: 0, vy: 0 };
+  private waterFx(dt: number, P: Player) {
+    const F = this.swimFx, f = P.feet(); const surf = this.streamer.terrain.height(f.x, f.z) + 0.03;
+    const sp = Math.hypot(P.vel.x, P.vel.z); const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), sx = fz, sz = -fx;
+    const at = (fw: number, side: number) => new THREE.Vector3(f.x + fx * fw + sx * side, surf, f.z + fz * fw + sz * side);
+    // jumping or falling in
+    if (P.water > 0.45 && F.lastWater < 0.2 && F.vy < -3) { const p = at(0, 0); this.weapons.splash(p, 18, Math.min(2.2, -F.vy / 5)); this.weapons.ripple(p, 3.5, 1.8); }
+    F.lastWater = P.water; F.vy = P.vel.y;
+    if (P.water <= 0.25) return;
+    if (P.swimming) {
+      const ph = P.avatar.strokePhase, c = P.avatar.swimAmount;
+      if (c > 0.5 && sp > 0.4) {
+        // each hand goes in in front, on its own side; the kick churns behind
+        const k = Math.floor(ph / Math.PI); if (k !== F.ph) { F.ph = k; const side = k % 2 ? -0.3 : 0.3; this.weapons.splash(at(0.95, side), 5, 0.55 + sp * 0.12); }
+        F.kick -= dt; if (F.kick <= 0) { F.kick = 0.11; this.weapons.splash(at(-1.15 + Math.random() * 0.2, (Math.random() - 0.5) * 0.4), 2, 0.35 + sp * 0.06); }
+        F.ring -= dt; if (F.ring <= 0) { F.ring = 0.6; this.weapons.ripple(at(-0.6, 0), 1.0 + sp * 0.25, 1.3); }
+      } else { F.ring -= dt; if (F.ring <= 0) { F.ring = 1.1; this.weapons.ripple(at(0, 0), 0.9, 1.5); } } // treading water
+    } else if (sp > 1) { F.kick -= dt; if (F.kick <= 0) { F.kick = 0.28; this.weapons.splash(at(0.2, (Math.random() - 0.5) * 0.4), 3, 0.35 + sp * 0.08); } } // wading
+  }
   /** how deep the player stands in water (0 on land and on bridges): the bed shelves down from the shore */
   waterDepth(P: Player) { const f = P.feet(); return this.waterDepthAt(f.x, f.y, f.z); }
   waterDepthAt(x: number, y: number, z: number) {
@@ -647,6 +667,7 @@ export class Game {
     if (this.ride) this.rideTick(dt);
     else if (!this.car) {
       this.parachute(P);
+      if (!P.dead) this.waterFx(dt, P);
       const f = P.feet(); const g = this.streamer.surface(f.x, f.z); const want = P.water > 0 ? -P.water : P.grounded && Math.abs(f.y - g) < 0.12 ? this.streamer.walkLift(f.x, f.z) : 0; // in water the figure sinks in
       if (P.dead) {
         // wasted: the body goes limp and falls the way it was moving
@@ -786,6 +807,8 @@ export class Game {
       ? [['W', 'full power'], ['S', 'idle / brake'], ['A D', 'bank'], ['Space', 'pull up'], ['Shift', 'nose down'], ['F', 'get out'], ['Tab', 'camera'], ['M', 'map'], ['T', 'teleport'], ['I', 'shop'], ['O', 'full screen'], ['Esc', 'menu']]
       : this.car
       ? [['W', 'gas'], ['S', 'brake'], ['A D', 'steer'], ...(this.car.bike ? [['Space', 'hop'], ['S in air', 'backflip'], ['W in air', 'frontflip'], ['A D in air', 'spin']] as [string, string][] : [['Space', 'handbrake'] as [string, string]]), ['Shift', 'nitro'], ['F', 'get out'], ['H', 'lights'], ['Q', 'radio'], ...(this.car.T.id === 'taxi' ? [['J', this.jobs.active ? 'off duty' : 'taxi fares'] as [string, string]] : []), ...(this.car.T.id === 'police' ? [['J', this.vigilante.active ? 'off duty' : 'vigilante calls'] as [string, string]] : []), ...(this.car.T.id === 'ambulance' ? [['J', this.medic.active ? 'off duty' : 'paramedic calls'] as [string, string]] : []), ...(this.car.T.id === 'bike' ? [['J', this.delivery.active ? 'end shift' : 'food delivery'] as [string, string]] : []), ...(this.car.T.id === 'firetruck' ? [['Click', 'water cannon'] as [string, string], ['J', this.fire.active ? 'off duty' : 'firefighter calls'] as [string, string]] : []), ['Tab', 'camera'], ['M', 'map'], ['T', 'teleport'], ['I', 'shop'], ['O', 'full screen'], ['Esc', 'menu']]
+      : this.player.swimming
+      ? [['WASD', 'swim'], ['W W', 'swim faster'], ['M', 'map'], ['T', 'teleport'], ['Esc', 'menu']]
       : [['WASD', 'move'], ['W W', 'sprint'], ['Space', 'jump'], ['Click', 'shoot'], ['Shift', 'aim / scope'], ['R', 'reload'], ['K', 'heal'], ['1-7', 'weapons'], ['F', 'take a car'], ['E', 'go into a shop'], ['V', 'bring your car'], ['M', 'map'], ['T', 'teleport'], ['I', 'shop'], ['Enter', 'chat'], ['O', 'full screen'], ['Esc', 'menu']]);
   }
 

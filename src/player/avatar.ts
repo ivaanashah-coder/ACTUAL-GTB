@@ -335,6 +335,10 @@ export class Avatar {
   private phase = 0; private t = Math.random() * 10;
   /** swimming: how far into the front crawl (0 treading water, 1 swimming) and the stroke cycle */
   private swimM = 0; private swimPh = 0;
+  /** the crawl's stroke cycle (radians, grows with each stroke): the game splashes as each hand goes in */
+  get strokePhase() { return this.swimPh; }
+  /** how far into the crawl the body is (0 treading water .. 1 swimming flat out) */
+  get swimAmount() { return this.swimM; }
   private W = { hang: 0, hands: 0, walk: 0, run: 0, air: 0, crouch: 0, aim: 0, ik: 0, guard: 0, swing: 0, step: 0 };
   private hipYaw = 0; private lastYaw: number | null = null; private yawRate = 0; private lastSpeed = 0; private accel = 0;
   private wasGrounded = true; private lastVy = 0; private landT = 9; private landAmt = 0;
@@ -362,7 +366,9 @@ export class Avatar {
     const k = 1 - Math.exp(-14 * dt), kf = 1 - Math.exp(-30 * dt);
     // body: upright -> lying along the surface, rolling to each stroke
     this.P(this.hips, lerp(0.1, 1.4, c), 0, 0, k);
-    this.hips.position.set(0, lerp(0.95, 1.16, c), lerp(0, -0.3, c));
+    // bob: treading water rises and sinks with the kicks; swimming the body lifts a little with each pull
+    const bob = lerp(0.045 * Math.sin(tr * 0.5), 0.03 * Math.abs(Math.sin(ph)), c);
+    this.hips.position.set(0, lerp(0.95, 1.16, c) + bob, lerp(0, -0.3, c));
     this.P(this.torso, lerp(0.06, 0, c), 0.38 * Math.sin(ph) * c, 0, k);
     this.P(this.neck, lerp(0, -0.8, c), 0.3 * Math.max(0, Math.sin(ph)) * c, 0, k); // breathe to the side every other stroke
     this.P(this.head, lerp(0.05, -0.4, c), 0, 0, k);

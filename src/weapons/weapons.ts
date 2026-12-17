@@ -154,6 +154,25 @@ export class Weapons {
     }, () => mat.dispose());
   }
 
+  /** water thrown up where something hits or breaks the surface: droplets that arc and fall back */
+  splash(at: THREE.Vector3, n: number, power: number) {
+    for (let i = 0; i < n; i++) {
+      const mat = new THREE.SpriteMaterial({ map: smokeTexture(), color: 0xf2f7f8, transparent: true, opacity: 0, depthWrite: false, rotation: Math.random() * 6.28, fog: true });
+      const m = new THREE.Sprite(mat); m.position.copy(at); const s0 = (0.06 + Math.random() * 0.1) * (0.6 + power * 0.5);
+      const a = Math.random() * 6.28, r = Math.random() * 0.9 * power;
+      const v = new THREE.Vector3(Math.cos(a) * r, (1.2 + Math.random() * 1.8) * power, Math.sin(a) * r);
+      this.add(m, 0.45 + Math.random() * 0.35 * power, (k, dt) => {
+        v.y -= 9.8 * dt; m.position.addScaledVector(v, dt); if (m.position.y < at.y) { m.position.y = at.y; v.set(0, 0, 0); }
+        m.scale.setScalar(s0 * (1 + k * 2.5)); mat.opacity = 0.85 * Math.min(1, k * 20) * (1 - k);
+      }, () => mat.dispose());
+    }
+  }
+  /** a ring spreading out on the water */
+  ripple(at: THREE.Vector3, size: number, life = 1.4) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xe6eef0, transparent: true, opacity: 0, depthWrite: false, fog: true });
+    const m = new THREE.Mesh(RING, mat); m.position.copy(at); m.position.y += 0.03; m.rotation.x = -Math.PI / 2;
+    this.add(m, life, (k) => { m.scale.setScalar(0.25 + size * Math.sqrt(k)); mat.opacity = 0.22 * Math.min(1, k * 10) * (1 - k) ** 1.5; }, () => mat.dispose());
+  }
   private add(obj: THREE.Object3D, life: number, update?: (k: number, dt: number) => void, dispose?: () => void) {
     this.group.add(obj); const f: Fx & { dispose?: () => void } = { obj, t: 0, life, update }; (f as any).dispose = dispose; this.fx.push(f);
   }
@@ -183,6 +202,7 @@ export class Weapons {
 
 // soft, lumpy smoke texture shared by every puff
 let SMOKE: THREE.Texture | null = null;
+const RING = new THREE.RingGeometry(0.95, 1, 48);
 function smokeTexture() {
   if (SMOKE) return SMOKE;
   const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d')!;

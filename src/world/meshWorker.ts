@@ -147,6 +147,8 @@ function drape(tris: number[][][], ys: number[], kinds: number[], P: FB, N: FB, 
     const up = L[0] > 0.001 || L[1] > 0.001 || L[2] > 0.001;
     // paving over the water beside a deck (where the deck's soft edge would slope it down to the water): left out
     if (up && o.wet && o.wet((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) && V.some((q) => BR.besideDeck(q[0], q[1]))) return;
+    // nor ground that would hang from the deck's edge down into the water
+    if (up && o.wet && Math.max(...L) - Math.min(...L) > 0.6 && V.some((q) => o.wet!(q[0], q[1]))) return;
     V.forEach((q, i) => {
       const yy = y + T.height(q[0], q[1]) + L[i]; P.push(q[0], yy, q[1]);
       if (up) liftNormal(q[0], q[1], o.lift!, NV); else T.normal(q[0], q[1], NV);
@@ -595,6 +597,18 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
       }
     }
     put('gPos', P.out()); put('gNrm', N.out()); put('gKind', K.out());
+    // snow banks the ploughs leave along the kerbs (shown only when it snows)
+    const sn: number[] = [];
+    if (c.length) for (let i = 0; i < c.length; i += 4) {
+      const X0 = cx + c[i], Z0 = cz + c[i + 1], X1 = cx + c[i + 2], Z1 = cz + c[i + 3]; const L = hyp(X1 - X0, Z1 - Z0); if (L < 1.5) continue;
+      const rot = Math.atan2(X1 - X0, Z1 - Z0);
+      for (let s = 0.8 + hash(X0 * 0.7 + Z0) * 1.5; s < L - 0.6; s += 2.2 + hash(X0 + s * 1.3 + Z0 * 0.3) * 1.6) {
+        if (hash(X0 * 1.9 + Z0 * 0.7 + s) < 0.12) continue;
+        const x = X0 + ((X1 - X0) * s) / L, z = Z0 + ((Z1 - Z0) * s) / L;
+        sn.push(x, HL(x, z) + 0.02, z, rot + (hash(x + z) - 0.5) * 0.25, 0.85 + hash(x * 2.3 + z) * 0.75, 0);
+      }
+    }
+    put('iSnow', new Float32Array(sn));
   }
 
   // ---------------- road markings
@@ -690,7 +704,8 @@ function bridgeSides(b: Bridge, tris: number[][][], kinds: number[], P: FB, N: F
   // stations every 2 m along the centreline
   type St = { s: number; H: number; x: number; z: number; nx: number; nz: number; e: number[] };
   const st: St[] = [];
-  for (let s = 0; s <= b.len + 0.01; s += 2) {
+  const span = b.s1 - b.s0, nA = Math.max(1, Math.ceil(span / 22));
+  for (let s = 0; s <= b.len + 0.01; s += s > b.s0 - 2 && s < b.s1 + 2 ? 0.5 : 2) {
     let i = 1; while (i < b.cum.length - 1 && b.cum[i] < s) i++;
     const [ax, az] = b.pts[i - 1], [qx, qz] = b.pts[i]; const L = Math.hypot(qx - ax, qz - az) || 1; const t = Math.max(0, Math.min(1, (s - b.cum[i - 1]) / L));
     const x = ax + (qx - ax) * t, z = az + (qz - az) * t, nx = -(qz - az) / L, nz = (qx - ax) / L;
@@ -704,7 +719,14 @@ function bridgeSides(b: Bridge, tris: number[][][], kinds: number[], P: FB, N: F
     st.push({ s, H: Bridges.profile(b, s), x, z, nx, nz, e });
   }
   for (let i = 1; i + 1 < st.length; i++) for (const q of [0, 1]) st[i].e[q] = (st[i - 1].e[q] + 2 * st[i].e[q] + st[i + 1].e[q]) / 4;
-  const k = LC_KIND.lc_platform, PH = 1.0, TH = 0.3;
+  // like the Olmsted bridges over the Muddy River: stone walls, a granite coping, and the span carried on
+  // one arch (or a row of them on a long span) springing from the water
+  const k = 19, COPE = 18, PH = 1.0, TH = 0.3;
+  const archBottom = (s: number, x: number, z: number, deck: number) => {
+    if (s <= b.s0 || s >= b.s1 || !wet(x, z)) return null;
+    const L = span / nA, t = ((s - b.s0) % L) / L, w = T.height(x, z) - 0.3, crown = deck - 0.85;
+    return w + Math.max(0, crown - w) * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2));
+  };
   for (let i = 1; i < st.length; i++) {
     const a = st[i - 1], c = st[i]; if (Math.min(a.H, c.H) < 0.3) continue;
     const mx = (a.x + c.x) / 2, mz = (a.z + c.z) / 2; if (mx < tx0 || mx >= tx0 + 500 || mz < tz0 || mz >= tz0 + 500) continue; // each piece is built by one tile
@@ -714,24 +736,31 @@ function bridgeSides(b: Bridge, tris: number[][][], kinds: number[], P: FB, N: F
       const ya = HL(pa[0] - ox * 0.2, pa[1] - oz * 0.2), yc = HL(pc[0] - ox * 0.2, pc[1] - oz * 0.2);
       // over the water the face is just the deck's edge, so the span stays open underneath; on the banks it
       // goes down to the ground as a retaining wall
-      const ga = wet(pa[0], pa[1]) && ya - T.height(pa[0], pa[1]) > 1.2 ? ya - 0.75 : T.height(pa[0], pa[1]) - 0.4;
-      const gc = wet(pc[0], pc[1]) && yc - T.height(pc[0], pc[1]) > 1.2 ? yc - 0.75 : T.height(pc[0], pc[1]) - 0.4;
+      const ba = archBottom(a.s, pa[0], pa[1], ya), bc = archBottom(c.s, pc[0], pc[1], yc);
+      const ga = ba ?? T.height(pa[0], pa[1]) - 0.4, gc = bc ?? T.height(pc[0], pc[1]) - 0.4;
       const ia = [pa[0] - ox * TH, pa[1] - oz * TH], ic = [pc[0] - ox * TH, pc[1] - oz * TH];
       // outside face, from its foot up to the top of the parapet
       pushQuad(P, N, K, [pa[0], ga, pa[1]], [pc[0], gc, pc[1]], [pc[0], yc + PH, pc[1]], [pa[0], ya + PH, pa[1]], [ox, 0, oz], k);
       // inside face and top of the parapet
       pushQuad(P, N, K, [ia[0], ya - 0.05, ia[1]], [ic[0], yc - 0.05, ic[1]], [ic[0], yc + PH, ic[1]], [ia[0], ya + PH, ia[1]], [-ox, 0, -oz], k);
-      pushQuad(P, N, K, [pa[0], ya + PH, pa[1]], [pc[0], yc + PH, pc[1]], [ic[0], yc + PH, ic[1]], [ia[0], ya + PH, ia[1]], [0, 1, 0], k);
+      pushQuad(P, N, K, [pa[0] + ox * 0.06, ya + PH, pa[1] + oz * 0.06], [pc[0] + ox * 0.06, yc + PH, pc[1] + oz * 0.06], [ic[0] - ox * 0.06, yc + PH, ic[1] - oz * 0.06], [ia[0] - ox * 0.06, ya + PH, ia[1] - oz * 0.06], [0, 1, 0], COPE);
       // collider in the middle of the parapet
       walls.push(pa[0] - ox * TH / 2, pa[1] - oz * TH / 2, pc[0] - ox * TH / 2, pc[1] - oz * TH / 2, Math.min(ya, yc) - 0.2, PH + 0.2 + Math.abs(ya - yc));
     });
   }
-  // piers holding up long spans: a stone wall across the deck's width every ~30 m, from the riverbed up to the deck
-  const span = b.s1 - b.s0, np = Math.ceil(span / 30);
-  if (span > 25) for (let n = 1; n < np; n++) {
-    const s = b.s0 + (span * n) / np; const a = st[Math.min(st.length - 1, Math.round(s / 2))]; if (!a) continue;
+  for (let i = 1; i < st.length; i++) {
+    const a = st[i - 1], c = st[i]; const mx = (a.x + c.x) / 2, mz = (a.z + c.z) / 2; if (mx < tx0 || mx >= tx0 + 500 || mz < tz0 || mz >= tz0 + 500) continue;
+    const E = (q: St, side: number, e: number) => [q.x + q.nx * e * side, q.z + q.nz * e * side];
+    const la = E(a, 1, a.e[0] - TH), ra = E(a, -1, a.e[1] - TH), lc = E(c, 1, c.e[0] - TH), rc = E(c, -1, c.e[1] - TH);
+    const yA = archBottom(a.s, a.x, a.z, HL(a.x, a.z)), yC = archBottom(c.s, c.x, c.z, HL(c.x, c.z)); if (yA === null || yC === null) continue;
+    pushQuad(P, N, K, [la[0], yA, la[1]], [ra[0], yA, ra[1]], [rc[0], yC, rc[1]], [lc[0], yC, lc[1]], [0, -1, 0], k);
+  }
+  // piers between the arches of a long span: a stone wall across the deck's width, from the riverbed up to the deck
+  const np = nA;
+  if (nA > 1) for (let n = 1; n < np; n++) {
+    const s = b.s0 + (span * n) / np; let a = st[0]; for (const q of st) if (Math.abs(q.s - s) < Math.abs(a.s - s)) a = q;
     if (a.x < tx0 || a.x >= tx0 + 500 || a.z < tz0 || a.z >= tz0 + 500) continue;
-    const tx = a.nz, tz = -a.nx; const e0 = a.e[0] - 1.2, e1 = a.e[1] - 1.2, w2 = 0.7; // along the street: tx, tz
+    const tx = a.nz, tz = -a.nx; const e0 = a.e[0] - TH, e1 = a.e[1] - TH, w2 = 0.9; // along the street: tx, tz
     const top = HL(a.x, a.z) - 0.55, bot = T.height(a.x, a.z) - 1.5;
     const c = (d: number, f: number) => [a.x + a.nx * d + tx * f, a.z + a.nz * d + tz * f];
     const A = c(e0, -w2), B = c(-e1, -w2), C = c(-e1, w2), D = c(e0, w2);
