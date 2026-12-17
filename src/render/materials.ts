@@ -54,7 +54,10 @@ export function groundMaterial() {
     else if(uTexOn.y>.5&&(abs(k-1.)<.5||abs(k-15.)<.5)){c=texA(tAsph,p,uTexM.y,n1)*1.4*mix(1.,.55,uWet);c=mix(c,snow,uSnow*.3*n2);}
     else if(uTexOn.z>.5&&(abs(k-2.)<.5||abs(k-17.)<.5)){c=texA(tConc,p,uTexM.z,n1)*1.4*mix(1.,.6,uWet);c=mix(c,snow,uSnow*.4*n2);}
     if(soft){`;
-  const ground = GROUND.replace('\n    if(soft){', photo).replace('else {c=vec3(.66,.65,.62)*(.9+.1*n2);pRough=.85;}',
+  // the last branch of GROUND is water (kind 14: ponds, rivers, the harbour); swap in animated water
+  const WATER_AT = 'else {c=vec3(.36,.355,.34)*(.9+.1*n2);pRough=.85;}';
+  if (!GROUND.includes(WATER_AT)) console.warn('groundMaterial: water branch not found in GROUND, water will look like concrete');
+  const ground = GROUND.replace('\n    if(soft){', photo).replace(WATER_AT,
     'else {float wv=vnoise(p*.35+uTime*.15)+vnoise(p*1.3-uTime*.25)*.5;c=vec3(.025,.05,.06)+vec3(.01,.02,.02)*wv;pRough=.04;pEnv=2.2;pH=wv*.02;}');
   m.onBeforeCompile = (sh: Shader) => {
     sh.uniforms.uNight = U.night; sh.uniforms.uSnow = U.snow; sh.uniforms.uWet = U.wet; sh.uniforms.uTime = U.time; Object.assign(sh.uniforms, TEXU);

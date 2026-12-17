@@ -158,7 +158,7 @@ function drape(tris: number[][][], ys: number[], kinds: number[], P: FB, N: FB, 
 
 // ground kinds (shared with the ground shader)
 export const LC_KIND: Record<string, number> = { lc_road: 1, lc_walk: 2, lc_park: 3, lc_wood: 4, lc_golf: 5, lc_green: 6, lc_cem: 7, lc_pitch: 8, lc_lot: 9, lc_sand: 10, lc_path: 11, lc_rail: 12, lc_platform: 13, lc_water: 14 };
-const LC_Y: Record<string, number> = { lc_road: 0.03, lc_walk: 0.16, lc_park: 0.012, lc_wood: 0.014, lc_golf: 0.016, lc_green: 0.02, lc_cem: 0.013, lc_pitch: 0.022, lc_lot: 0.026, lc_sand: 0.024, lc_path: 0.028, lc_rail: 0.035, lc_platform: 0.38, lc_water: -0.25 };
+const LC_Y: Record<string, number> = { lc_road: 0.03, lc_walk: 0.16, lc_park: 0.012, lc_wood: 0.014, lc_golf: 0.016, lc_green: 0.02, lc_cem: 0.013, lc_pitch: 0.022, lc_lot: 0.026, lc_sand: 0.024, lc_path: 0.028, lc_rail: 0.035, lc_platform: 0.38, lc_water: 0.025 }; // water sits over parks and grass but under paths, lots and roads (bridges)
 const MKC = [srgb(0xe0b03a), srgb(0xeeeeea), srgb(0xeeeeea), srgb(0xf0f0ee), srgb(0xf0f0ee)], MKW = [0.13, 0.13, 0.13, 0.55, 0.4];
 
 // ---------------------------------------------------------------- sidewalks in front of buildings
