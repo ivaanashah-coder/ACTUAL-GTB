@@ -73,8 +73,8 @@ export function groundMaterial() {
   // photo textures (public/textures) replace grass / asphalt / concrete when present; two scales blended to hide tiling
   const photo = `
     if(uTexOn.x>.5&&(k<.5||abs(k-3.)<.5||abs(k-7.)<.5)){c=texA(tGrass,p,uTexM.x,n1)*1.45*(.9+.2*n2);}
-    else if(uTexOn.y>.5&&(abs(k-1.)<.5||abs(k-15.)<.5)){c=texA(tAsph,p,uTexM.y,n1)*1.4*mix(1.,.55,uWet);pH=(dot(c,vec3(.3,.59,.11))-.14)*.04;c=mix(c,snow,uSnow*.3*n2);}
-    else if(uTexOn.z>.5&&(abs(k-2.)<.5||abs(k-17.)<.5)){c=texA(tConc,p,uTexM.z,n1)*1.4*mix(1.,.6,uWet);pH=(dot(c,vec3(.3,.59,.11))-.25)*.03;c=mix(c,snow,uSnow*.4*n2);}
+    else if(uTexOn.y>.5&&(abs(k-1.)<.5||abs(k-15.)<.5)){c=texA(tAsph,p,uTexM.y,n1)*1.4*mix(1.,.55,uWet);c=mix(c,snow,uSnow*.3*n2);}
+    else if(uTexOn.z>.5&&(abs(k-2.)<.5||abs(k-17.)<.5)){c=texA(tConc,p,uTexM.z,n1)*1.4*mix(1.,.6,uWet);c=mix(c,snow,uSnow*.4*n2);}
     if(soft){`;
   // the last branch of GROUND is water (kind 14: ponds, rivers, the harbour); swap in animated water
   const WATER_AT = 'else {c=vec3(.36,.355,.34)*(.9+.1*n2);pRough=.85;}';

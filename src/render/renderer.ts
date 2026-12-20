@@ -262,10 +262,10 @@ export class Gfx {
     if (this.n8ao) this.n8ao.configuration.color = new THREE.Color(0, 0, 0);
   }
 
-  private shadowTurn = 0;
   render() {
-    // the sun's shadow map is a quarter of the frame, and nobody sees it refresh at half rate: the old map keeps its own matrix
-    this.renderer.shadowMap.autoUpdate = this.settings.quality === 'ultra' || (this.shadowTurn++ & 1) === 0;
+    // shadows are redrawn every frame: at half rate the shadows of anything moving (you, cars, swaying trees)
+    // jumped a frame behind on every other frame and looked like they were blinking
+    this.renderer.shadowMap.autoUpdate = true;
     this.composer.render();
   }
 

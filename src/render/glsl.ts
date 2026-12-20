@@ -20,11 +20,11 @@ if(st<8.5&&wall){
   if(brick){float pk=fract(sin(seed*4096.*12.9898+78.233)*43758.5453);vec3 bc=pk<.5?vec3(.2,.075,.048):pk<.74?vec3(.145,.055,.038):pk<.9?vec3(.32,.23,.14):vec3(.42,.38,.31);
     if(base.r>base.b*1.25&&base.r>base.g*1.1)bc=mix(bc,base,.45);base=bc;
     float row=floor(y/.075);float off=mod(row,2.)*.11;float bx=fract((u+off)/.22);float aaB=1.-smoothstep(.01,.035,fwidth(y));float mortar=clamp(step(fract(y/.075),.16)+step(bx,.05),0.,1.)*aaB+.2*(1.-aaB);
-    if(uBOn.x>.5){vec3 tx=texture2D(tBrick,vec2(u,y)/uBM.x+seed*vec2(7.3,3.1)).rgb;base=bc*tx/uBrickMean;base*=.92+.16*vnoise(vec2(u*.3,y*.5)+seed*9.);pH=(lumi(tx)-lumi(uBrickMean))*.035;pRough=.9;}
+    if(uBOn.x>.5){vec3 tx=texture2D(tBrick,vec2(u,y)/uBM.x+seed*vec2(7.3,3.1)).rgb;base=bc*tx/uBrickMean;base*=.92+.16*vnoise(vec2(u*.3,y*.5)+seed*9.);pRough=.9;}
     else{base*=mix(.86+.26*h21(vec2(floor((u+off)/.22),row)+seed),.74,mortar);pH=(-mortar*.012+h21(vec2(floor((u+off)/.22),row))*.003)*aaB;base*=.92+.16*vnoise(vec2(u*.3,y*.5)+seed*9.);pRough=.93;}}
-  else if(wood){if(uBOn.y>.5){vec3 tx=texture2D(tSiding,vec2(u,y)/uBM.y+seed*vec2(5.1,0.)).rgb;base*=tx/uSidingMean;pH=(lumi(tx)-lumi(uSidingMean))*.03;base*=.95+.07*vnoise(vec2(u*.5,y*.2));pRough=.72;}
+  else if(wood){if(uBOn.y>.5){vec3 tx=texture2D(tSiding,vec2(u,y)/uBM.y+seed*vec2(5.1,0.)).rgb;base*=tx/uSidingMean;base*=.95+.07*vnoise(vec2(u*.5,y*.2));pRough=.72;}
     else{float aaC=1.-smoothstep(.03,.09,fwidth(y));float cl=mix(.89,smoothstep(0.,.22,fract(y/.19)),aaC);pH=cl*.018;base*=.86+.14*cl;base*=.95+.07*vnoise(vec2(u*.5,y*.2));pRough=.72;}}
-  else{if(uBOn.z>.5){vec3 tx=texture2D(tStucco,vec2(u,y)/uBM.z+seed*vec2(3.7,9.2)).rgb;base*=mix(vec3(1.),tx/uStuccoMean,.85);pH=(lumi(tx)-lumi(uStuccoMean))*.06;}
+  else{if(uBOn.z>.5){vec3 tx=texture2D(tStucco,vec2(u,y)/uBM.z+seed*vec2(3.7,9.2)).rgb;base*=mix(vec3(1.),tx/uStuccoMean,.85);}
     base*=.93+.09*fbm(vec2(u*.6,y*.6)+seed*7.);pRough=.88;}
   float win=0.;float wu=0.,wv=0.;bool front=mod(flags,4.)>=2.;bool street=mod(flags,2.)>=1.;
   if(st!=6.&&L>1.6&&y>.8&&y<top-.55){
@@ -106,8 +106,8 @@ if(st<8.5&&wall){
 else if(st>9.5&&st<10.5){vec2 t2=normalize(vec2(-vWN.z,vWN.x)+vec2(1e-4));float al=dot(vWP.xz,t2);float row=floor(vWP.y/.2);float ofs=mod(row,2.)*.17;
   // up the slope: height divided by how steep the roof is
   float upS=vWP.y/max(.25,sqrt(max(0.,1.-vWN.y*vWN.y)));bool slate=uBOn2>.5&&seed>.72;
-  if(slate){vec3 tx=texture2D(tSlate,vec2(al,-upS)/uBM2).rgb;base=tx*(lumi(base)/max(.03,lumi(uSlateMean)))*mix(vec3(1.),base/max(.03,lumi(base)),.25);pH=(lumi(tx)-lumi(uSlateMean))*.05;base*=.9+.15*vnoise(vWP.xz*.5);pRough=.8;}
-  else if(uBOn.w>.5){vec3 tx=texture2D(tShingle,vec2(al,-upS)/uBM.w).rgb;base*=tx/uShingleMean;pH=(lumi(tx)-lumi(uShingleMean))*.05;base*=.9+.15*vnoise(vWP.xz*.5);pRough=.88;}
+  if(slate){vec3 tx=texture2D(tSlate,vec2(al,-upS)/uBM2).rgb;base=tx*(lumi(base)/max(.03,lumi(uSlateMean)))*mix(vec3(1.),base/max(.03,lumi(base)),.25);base*=.9+.15*vnoise(vWP.xz*.5);pRough=.8;}
+  else if(uBOn.w>.5){vec3 tx=texture2D(tShingle,vec2(al,-upS)/uBM.w).rgb;base*=tx/uShingleMean;base*=.9+.15*vnoise(vWP.xz*.5);pRough=.88;}
   else{float aaR=1.-smoothstep(.03,.1,length(fwidth(vWP)));base*=.84+.2*mix(.5,h21(vec2(floor((al+ofs)/.34),row)),aaR);base*=mix(.945,(fract(vWP.y/.2)<.14||fract((al+ofs)/.34)<.04)?.68:1.,aaR);pH=fract(vWP.y/.2)*.02*aaR;base*=.9+.15*vnoise(vWP.xz*.5);pRough=.88;}
   if(vWN.y>.25){float s=uSnow*smoothstep(.25,.55,vWN.y)*(.75+.25*vnoise(vWP.xz*1.3));base=mix(base,vec3(.85,.88,.92),s);pRough=mix(pRough,.62,s);}}
 else if(st>10.5&&st<11.5){base*=.94+.08*vnoise(vWP.xz*2.+vWP.y);pRough=.65;if(vWN.y>.5)base=mix(base,vec3(.86,.89,.92),uSnow*.85);}
