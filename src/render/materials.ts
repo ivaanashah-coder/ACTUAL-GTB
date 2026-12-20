@@ -1,7 +1,7 @@
 // Physically based world materials. Procedural detail (brick, clapboard, windows, asphalt,
 // puddles, snow) is computed in the shaders, so the world needs no texture downloads.
 import * as THREE from 'three';
-import { TEXU } from './textures';
+import { TEXU, BTEXU } from './textures';
 import { GU, GLOW_GLSL } from './glowPools';
 import { BUMPF, FACADE, GROUND, NOISE } from './glsl';
 
@@ -19,7 +19,7 @@ export function buildingMaterial(opts: { far?: boolean; keep?: boolean } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.FrontSide, envMapIntensity: 0.6 });
   m.onBeforeCompile = (sh: Shader) => {
     sh.uniforms.uNight = U.night; sh.uniforms.uSnow = U.snow; sh.uniforms.uTileMask = U.tileMask;
-    Object.assign(sh.uniforms, GU);
+    Object.assign(sh.uniforms, GU); if (!opts.far) Object.assign(sh.uniforms, BTEXU);
     sh.vertexShader = 'attribute vec2 aWall;attribute vec4 aInfo;attribute float aBase;varying vec2 vWall;varying vec4 vInfo;varying vec3 vWP;varying vec3 vWN;varying float vBase;\n'
       + (mask ? 'uniform sampler2D uTileMask;\n' : '')
       + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -27,6 +27,8 @@ vWall=aWall;vInfo=aInfo;vBase=aBase;vWP=(modelMatrix*vec4(transformed,1.0)).xyz;
         .replace('#include <project_vertex>', mask ? `#include <project_vertex>
 {ivec2 tc=ivec2(floor(aBase/500.),floor(aWall.y/500.));if(tc.x>=0&&tc.y>=0&&tc.x<32&&tc.y<32&&texelFetch(uTileMask,tc,0).r>.5)gl_Position=vec4(2.,2.,2.,1.);}` : '#include <project_vertex>');
     sh.fragmentShader = 'uniform float uNight;uniform float uSnow;varying vec2 vWall;varying vec4 vInfo;varying vec3 vWP;varying vec3 vWN;varying float vBase;\n' + NOISE + BUMPF + GLOW_GLSL
+      + (opts.far ? '' : 'uniform sampler2D tBrick,tSiding,tStucco,tShingle,tSlate;uniform vec4 uBOn,uBM;uniform float uBOn2,uBM2;uniform vec3 uBrickMean,uSidingMean,uStuccoMean,uShingleMean,uSlateMean;\n'
+        + 'float lumi(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}\n')
       + 'float pRough=.85,pMetal=0.,pH=0.;vec3 pEmis=vec3(0.);\n'
       + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + (opts.far ? FAR_FACADE : FACADE))
@@ -71,8 +73,8 @@ export function groundMaterial() {
   // photo textures (public/textures) replace grass / asphalt / concrete when present; two scales blended to hide tiling
   const photo = `
     if(uTexOn.x>.5&&(k<.5||abs(k-3.)<.5||abs(k-7.)<.5)){c=texA(tGrass,p,uTexM.x,n1)*1.45*(.9+.2*n2);}
-    else if(uTexOn.y>.5&&(abs(k-1.)<.5||abs(k-15.)<.5)){c=texA(tAsph,p,uTexM.y,n1)*1.4*mix(1.,.55,uWet);c=mix(c,snow,uSnow*.3*n2);}
-    else if(uTexOn.z>.5&&(abs(k-2.)<.5||abs(k-17.)<.5)){c=texA(tConc,p,uTexM.z,n1)*1.4*mix(1.,.6,uWet);c=mix(c,snow,uSnow*.4*n2);}
+    else if(uTexOn.y>.5&&(abs(k-1.)<.5||abs(k-15.)<.5)){c=texA(tAsph,p,uTexM.y,n1)*1.4*mix(1.,.55,uWet);pH=(dot(c,vec3(.3,.59,.11))-.14)*.04;c=mix(c,snow,uSnow*.3*n2);}
+    else if(uTexOn.z>.5&&(abs(k-2.)<.5||abs(k-17.)<.5)){c=texA(tConc,p,uTexM.z,n1)*1.4*mix(1.,.6,uWet);pH=(dot(c,vec3(.3,.59,.11))-.25)*.03;c=mix(c,snow,uSnow*.4*n2);}
     if(soft){`;
   // the last branch of GROUND is water (kind 14: ponds, rivers, the harbour); swap in animated water
   const WATER_AT = 'else {c=vec3(.36,.355,.34)*(.9+.1*n2);pRough=.85;}';

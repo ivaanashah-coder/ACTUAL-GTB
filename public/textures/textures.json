@@ -2,36 +2,91 @@
   "grass": {
     "file": "grass.webp",
     "metres": 4,
-    "normal": "grass_normal.webp"
+    "normal": "grass_normal.webp",
+    "mean": [
+      0.119,
+      0.1531,
+      0.0303
+    ]
   },
   "asphalt": {
     "file": "asphalt.webp",
     "metres": 6,
-    "normal": "asphalt_normal.webp"
+    "normal": "asphalt_normal.webp",
+    "mean": [
+      0.104,
+      0.1024,
+      0.0904
+    ]
   },
   "concrete": {
     "file": "concrete.webp",
     "metres": 3,
-    "normal": "concrete_normal.webp"
+    "normal": "concrete_normal.webp",
+    "mean": [
+      0.2137,
+      0.176,
+      0.1343
+    ]
   },
   "brick": {
     "file": "brick.webp",
-    "metres": 1.2,
-    "normal": "brick_normal.webp"
+    "metres": 1,
+    "normal": "brick_normal.webp",
+    "mean": [
+      0.1484,
+      0.0921,
+      0.0755
+    ]
   },
   "siding": {
     "file": "siding.webp",
     "metres": 1.2,
-    "normal": "siding_normal.webp"
+    "normal": "siding_normal.webp",
+    "mean": [
+      0.6796,
+      0.6796,
+      0.6796
+    ]
   },
   "shingles": {
     "file": "shingles.webp",
     "metres": 3.5,
-    "normal": "shingles_normal.webp"
+    "normal": "shingles_normal.webp",
+    "mean": [
+      0.1003,
+      0.0972,
+      0.0889
+    ]
   },
   "wood": {
     "file": "wood.webp",
     "metres": 1.2,
-    "normal": "wood_normal.webp"
+    "normal": "wood_normal.webp",
+    "mean": [
+      0.1523,
+      0.1312,
+      0.1048
+    ]
+  },
+  "stucco": {
+    "file": "stucco.webp",
+    "metres": 2.5,
+    "normal": "stucco_normal.webp",
+    "mean": [
+      0.6797,
+      0.6514,
+      0.6299
+    ]
+  },
+  "slate": {
+    "file": "slate.webp",
+    "metres": 2.4,
+    "normal": "slate_normal.webp",
+    "mean": [
+      0.2832,
+      0.2412,
+      0.1824
+    ]
   }
 }
