@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Physics, G, groups, RAPIER, quatY } from '../physics/physics';
 import { Interiors, StoreFront } from './interior';
+import { BUY, ShopType } from './shopTypes';
 
 export interface RobberyHost {
   phys: Physics; scene: THREE.Scene;
@@ -39,6 +40,7 @@ const MENU: Record<string, [string, number, number]> = {
   food: ['a meal', 12, 50], cafe: ['a coffee and a muffin', 7, 30], bar: ['a burger and a soda', 15, 50],
   market: ['a sandwich and a drink', 9, 35], theatre: ['popcorn and a soda', 8, 30], fitness: ['a protein shake', 6, 25], pharmacy: ['a first aid kit', 40, 100], shop: ['a snack', 3, 12],
 };
+const WORKOUT: Record<string, string> = { gym: 'Dumbbells', pilates: 'Reformer', barre: 'Barre', yoga: 'Yoga flow' };
 const REFILL = 300; // seconds before a robbed register or broken ATM has cash again
 
 export class Robbery {
@@ -126,21 +128,27 @@ export class Robbery {
       }
     }
     else if (f.kind === 'fitness' && !this.rooms.alarmed && this.rooms.chairNear(P.pos) >= 0) {
+      const how = WORKOUT[this.rooms.type] ?? 'Dumbbells';
       if (this.H.pressed('KeyE')) {
         const r = this.H.lift();
         if (r.done) this.H.toast('Set done. Fitness ' + r.fit.toFixed(1) + '/10: you sprint faster and hit harder, and you are back to full health.', 'good');
-        this.gymHelp = 'Dumbbells · keep tapping E: rep ' + r.reps + '/' + r.set;
-      } else if (!this.gymHelp) this.gymHelp = 'Dumbbells · tap E to do reps · fitness ' + this.H.fitness().toFixed(1) + '/10';
+        this.gymHelp = how + ' · keep tapping E: rep ' + r.reps + '/' + r.set;
+      } else if (!this.gymHelp) this.gymHelp = how + ' · tap E to do reps · fitness ' + this.H.fitness().toFixed(1) + '/10';
       this.H.help(this.gymHelp);
+    }
+    else if (f.kind === 'salon' && this.rooms.type !== 'hair' && !this.rooms.alarmed && this.rooms.chairNear(P.pos) >= 0) {
+      const [what, cost] = this.rooms.type === 'nails' ? ['a manicure', 25] as const : ['a treatment', 40] as const;
+      this.H.help(`E: get ${what} for $${cost}`);
+      if (this.H.pressed('KeyE')) { const r = this.H.buy(cost, 0); this.H.toast(r === 'ok' ? `You got ${what}. Looking good.` : `You need $${cost}.`, r === 'ok' ? 'good' : ''); }
     }
     else if (f.kind === 'salon' && !this.rooms.alarmed && this.rooms.chairNear(P.pos) >= 0) {
       this.H.help('Barber chair · E: new haircut $25 · G: hair colour $15 · B: beard on/off $10');
       const what = this.H.pressed('KeyE') ? 'style' : this.H.pressed('KeyG') ? 'color' : this.H.pressed('KeyB') ? 'beard' : null;
       if (what) { const r = this.H.barber(what); this.H.toast(r.text, r.ok ? 'good' : ''); }
     }
-    else if (!this.rooms.alarmed && MENU[f.kind] && clerk.distanceTo(P.pos) < 3.4) {
-      const [what, cost, heal] = MENU[f.kind];
-      this.H.help(`E: buy ${what} for $${cost} (+${heal} health)${open ? ' · or aim a gun at the clerk to rob the register' : ''}`);
+    else if (!this.rooms.alarmed && (BUY[this.rooms.type as ShopType] ?? MENU[f.kind]) && clerk.distanceTo(P.pos) < 3.4) {
+      const [what, cost, heal] = BUY[this.rooms.type as ShopType] ?? MENU[f.kind];
+      this.H.help(`E: buy ${what} for $${cost}${heal ? ` (+${heal} health)` : ''}${open ? ' · or aim a gun at the clerk to rob the register' : ''}`);
       if (this.H.pressed('KeyE')) {
         const r = this.H.buy(cost, heal);
         this.H.toast(r === 'ok' ? `You bought ${what}.` : r === 'money' ? `You need $${cost}.` : 'You are already at full health.', r === 'ok' ? 'good' : '');

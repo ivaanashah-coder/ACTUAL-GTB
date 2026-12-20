@@ -34,7 +34,7 @@ const STYLE: Record<string, [string, string, string]> = {
   hotel: ['#1b1b2a', '#e9dcc0', 'bold 56px Georgia, serif'],
 };
 
-const OPEN = new Set(['food', 'cafe', 'bar', 'market', 'pharmacy', 'shop', 'bank', 'salon', 'fitness']);
+const OPEN = new Set(['food', 'cafe', 'bar', 'market', 'pharmacy', 'shop', 'bank', 'salon', 'fitness', 'service']);
 
 export class Showcase {
   group = new THREE.Group();

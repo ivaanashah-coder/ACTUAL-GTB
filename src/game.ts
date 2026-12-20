@@ -235,7 +235,7 @@ export class Game {
       crime: (k, at) => { if (k === 'rob') this.police.report('rob'); else this.police.crime('robSeen', at); },
       sparks: (at) => { for (let i = 0; i < 3; i++) this.weapons.puff(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, Math.random() * 0.3, (Math.random() - 0.5) * 0.3)), 0.08, 0.35, 0xffd27a); },
       pressed: (c) => this.input.hit(c),
-      buy: (cost, heal) => { const P = this.player; if (this.store.profile.money < cost) return 'money'; if (P.health >= 100) return 'full'; this.store.earnLocal(-cost, 0); P.health = Math.min(100, P.health + heal); this.audio.cash(); return 'ok'; },
+      buy: (cost, heal) => { const P = this.player; if (this.store.profile.money < cost) return 'money'; if (heal > 0 && P.health >= 100) return 'full'; this.store.earnLocal(-cost, 0); P.health = Math.min(100, P.health + heal); this.audio.cash(); return 'ok'; },
       barber: (what) => {
         const cost = what === 'style' ? 25 : what === 'color' ? 15 : 10; const st = this.store; if (st.profile.money < cost) return { ok: false, text: 'You need $' + cost + '.' };
         const cur = (st.profile.equip.hair ?? '').split(':'); let style: string = (HAIR_STYLES as readonly string[]).includes(cur[1]) ? cur[1] : 'short'; let col = parseInt(cur[2] ?? '', 16); if (!isFinite(col)) col = HAIR_COLORS[0];
