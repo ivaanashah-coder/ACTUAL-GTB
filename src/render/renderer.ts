@@ -155,7 +155,7 @@ export class Gfx {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     if (this.settings.ambientOcclusion && q !== 'low') {
       const ao = new N8AOPostPass(this.scene, this.camera, 1, 1);
-      ao.configuration.aoRadius = 2.6; ao.configuration.distanceFalloff = 1.2; ao.configuration.intensity = 1.5;
+      ao.configuration.aoRadius = 3.2; ao.configuration.distanceFalloff = 1.2; ao.configuration.intensity = 2.2;
       ao.configuration.halfRes = q !== 'ultra'; ao.configuration.gammaCorrection = false;
       ao.setQualityMode(q === 'ultra' ? 'High' : q === 'high' ? 'Medium' : 'Low');
       this.n8ao = ao; this.composer.addPass(ao);
@@ -163,7 +163,7 @@ export class Gfx {
     this.bloom = new BloomEffect({ intensity: 0.9, luminanceThreshold: 1.05, luminanceSmoothing: 0.25, mipmapBlur: true, radius: 0.7 });
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
     const grade = new HueSaturationEffect({ saturation: 0.16 });
-    const bc = new BrightnessContrastEffect({ contrast: 0.07, brightness: 0 });
+    const bc = new BrightnessContrastEffect({ contrast: 0.13, brightness: -0.01 });
     const vig = new VignetteEffect({ offset: 0.32, darkness: 0.42 });
     const effects: any[] = [this.grade, this.bloom, tone, grade, bc, vig];
     if (this.settings.antialias) effects.push(new SMAAEffect({ preset: q === 'ultra' ? SMAAPreset.ULTRA : SMAAPreset.HIGH }));
@@ -210,7 +210,7 @@ export class Gfx {
     this.sun.intensity = 3.9 * day * dim * clamp(this.sunDir.y * 6, 0, 1);
     this.sun.castShadow = this.settings.shadows && this.sun.intensity > 0.05;
     this.moon.intensity = 0.22 * (1 - day) * (1 - oc * 0.7);
-    this.hemi.intensity = lerp(0.2, 0.7, day) * lerp(1, 0.75, oc); // sky light fills the shade, so shadows keep their detail
+    this.hemi.intensity = lerp(0.2, 0.42, day) * lerp(1, 0.75, oc);
     this.hemi.groundColor.setRGB(lerp(0.42, 0.35, day), lerp(0.3, 0.3, day), lerp(0.2, 0.23, day)); // at night the lit streets bounce warm light up
     this.hemi.color.setRGB(lerp(0.25, 0.8, day), lerp(0.3, 0.84, day), lerp(0.5, 0.92, day));
 
@@ -254,7 +254,7 @@ export class Gfx {
       const rt = this.pmrem.fromScene(this.envScene as any, 0, 1, 2000);
       this.envRT?.dispose(); this.envRT = rt;
       this.scene.environment = rt.texture;
-      this.scene.environmentIntensity = lerp(0.13, 0.95, day) * lerp(1, 0.7, Math.max(0, (this.wx.cloud - 0.18) / 0.82));
+      this.scene.environmentIntensity = lerp(0.13, 0.6, day) * lerp(1, 0.7, Math.max(0, (this.wx.cloud - 0.18) / 0.82));
     }
     this.bloom.intensity = lerp(0.22, 1.3, this.nightness);
     { const gu = this.grade.uniforms; (gu.get('uNight')!.value as any) = this.nightness; const g = gu.get('uGain')!.value as THREE.Vector3; const w = clamp(1 - this.sunDir.y / 0.5, 0, 1) * day;
