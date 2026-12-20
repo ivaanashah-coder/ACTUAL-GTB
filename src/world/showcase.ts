@@ -13,8 +13,8 @@ import { Terrain } from './terrain';
 import { mulberry32 } from '../core/math';
 import { foliageMaterial } from '../render/materials';
 import { leafCards, leafTexture, lampModel } from './props';
-import { storefront, BRAND } from './storefront';
-import { shopType } from './shopTypes';
+import { shopType, ShopType } from './shopTypes';
+import { BTEXU } from '../render/textures';
 
 export interface ShowPlace { n: string; k: string; x: number; z: number }
 export interface ShowcaseData { center: { x: number; z: number }; radius: number; places: ShowPlace[] }
@@ -43,7 +43,7 @@ export class Showcase {
   private pending: ShowPlace[] = [];
   private placed: { x: number; z: number; tx: number; tz: number; w: number }[] = [];
   private glow: THREE.MeshStandardMaterial[] = [];
-  private spin: THREE.Object3D[] = [];
+  private shopMap: ShopMap;
   private lampHeads: THREE.MeshStandardMaterial;
   private lights: THREE.PointLight[] = [];
   private furnished = false; private nextTry = 0; private tries = 0;
@@ -54,6 +54,7 @@ export class Showcase {
   constructor(public data: ShowcaseData, private host: ShowcaseHost) {
     this.group.name = 'coolidge corner showcase';
     this.pending = data.places.slice();
+    this.shopMap = new ShopMap(data.center.x, data.center.z, data.radius + 60);
     this.lampHeads = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.3, transparent: true, opacity: 0.92 });
     host.scene.add(this.group);
   }
@@ -63,7 +64,6 @@ export class Showcase {
   /** call every frame; builds lazily once the buildings around the player have streamed in */
   update(px: number, pz: number, night: number, now: number) {
     for (const m of this.glow) m.emissiveIntensity = 0.25 + night * 1.6;
-    for (const o of this.spin) o.rotation.y += 0.03;
     this.lampHeads.emissiveIntensity = night * 3.2;
     for (const l of this.lights) l.intensity = night * 14;
     if (now < this.nextTry || !this.inside(px, pz, 250)) return;
@@ -88,8 +88,8 @@ export class Showcase {
     if (!hit) return 'retry';
     const nx = hit.n.x, nz = hit.n.z, nl = Math.hypot(nx, nz); if (nl < 0.5 || hit.t < 3) return 'skip';
     const fx = nx / nl, fz = nz / nl; const tx = -fz, tz = fx; // facade normal, tangent
-    const [bg0, fg0, font] = STYLE[p.k] ?? STYLE.shop; const [bg, fg] = BRAND[p.n] ?? [bg0, fg0];
-    const name = p.n.length > 30 ? p.n.slice(0, 29) + '…' : p.n;
+    const [bg, fg, font] = STYLE[p.k] ?? STYLE.shop;
+    const name = p.n.length > 26 ? p.n.slice(0, 25) + '…' : p.n;
     const w = Math.min(7, Math.max(2.4, name.length * 0.3 + 1.1));
     // keep clear of signs already on this facade
     let cx = hit.p.x, cz = hit.p.z;
@@ -123,8 +123,8 @@ export class Showcase {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.2), FRAME); arm.position.set(ex + fx * 0.6, gy + 5.05, ez + fz * 0.6); arm.rotation.y = Math.atan2(fx, fz); this.group.add(arm);
     }
     this.placed.push({ x: cx, z: cz, tx, tz, w });
-    // the shop window, door and what stands outside, made to look like this kind of business
-    if (OPEN.has(p.k) && p.k !== 'bank') storefront({ group: this.group, glow: this.glow, spin: this.spin, solid: (a, b, c, x, y, z) => this.solid(a, b, c, x, y, z) }, p.n, shopType(p.n, p.k), cx, cz, gy, fx, fz, w, this.placed.length * 31 + 7);
+    // tell the building shader what this business is, so its shop windows show the right kind of room inside
+    if (p.k !== 'bank') this.shopMap.paint(cx, cz, fx, fz, w, shopType(p.n, p.k));
     if (OPEN.has(p.k)) this.fronts.push({ id: this.fronts.length + 1, name: p.n, kind: p.k, x: cx + fx * 1.3, y: gy, z: cz + fz * 1.3, fx, fz, robbedAt: -1e9 });
     return 'ok';
   }
@@ -243,4 +243,41 @@ function signTexture(text: string, bg: string, fg: string, font: string, aspect:
     x.fillText(text, c.width / 2, c.height / 2 + 2);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+/** Which kind of room each storefront window looks into, by theme number (see SHOP in render/glsl.ts) */
+const THEME: Record<ShopType, number> = {
+  restaurant: 1, indian: 1, seafood: 1, korean: 1, chinese: 1, hibachi: 1, noodles: 1, sushi: 1, middleeast: 1, tacos: 1,
+  pizza: 2, deli: 2, burger: 2,
+  coffee: 3, bakery: 3, bagels: 3, creperie: 3, juice: 3, bubbletea: 3, teahouse: 3, icecream: 3,
+  pub: 4, winebar: 4, liquor: 4,
+  clothing: 5, tailor: 5, cleaners: 5,
+  books: 6, comics: 6, games: 6, toys: 6, stationery: 6, gifts: 6, shoes: 6,
+  hair: 7, nails: 7, spa: 7,
+  gym: 8, pilates: 8, barre: 8, yoga: 8,
+  phone: 9, eyewear: 9, eyedoctor: 9, gallery: 9, travel: 9, office: 9, photo: 9, mattress: 9, lighting: 9,
+  jewelry: 10,
+  grocery: 11, pharmacy: 11, vitamins: 11, oils: 11,
+  bank: 12, post: 12,
+};
+
+/** a 1 m grid over the showcase, one byte per cell: the theme of the shop whose windows are there (0: a generic shop) */
+class ShopMap {
+  private size: number; private data: Uint8Array; private tex: THREE.DataTexture; private x0: number; private z0: number;
+  constructor(cx: number, cz: number, r: number) {
+    this.size = Math.ceil(r * 2); this.x0 = cx - r; this.z0 = cz - r; this.data = new Uint8Array(this.size * this.size);
+    this.tex = new THREE.DataTexture(this.data, this.size, this.size, THREE.RedFormat, THREE.UnsignedByteType);
+    this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.tex.generateMipmaps = false; this.tex.needsUpdate = true;
+    BTEXU.tShop.value = this.tex; BTEXU.uShopBox.value.set(this.x0, this.z0, this.size, this.size);
+  }
+  /** mark the facade cells either side of a sign (and a little into the building) with this shop's theme */
+  paint(cx: number, cz: number, fx: number, fz: number, w: number, t: ShopType) {
+    const th = THEME[t] ?? 0; if (!th) return; const tx = -fz, tz = fx; const half = w / 2 + 3.2;
+    for (let a = -half; a <= half; a += 0.5) for (let d = -1.5; d <= 0.6; d += 0.5) {
+      const i = Math.floor(cx + tx * a + fx * d - this.x0), j = Math.floor(cz + tz * a + fz * d - this.z0);
+      if (i < 0 || j < 0 || i >= this.size || j >= this.size) continue; const k = j * this.size + i;
+      if (!this.data[k] || Math.abs(a) < w / 2) this.data[k] = th;
+    }
+    this.tex.needsUpdate = true;
+  }
 }

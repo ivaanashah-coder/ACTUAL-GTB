@@ -31,6 +31,8 @@ export const BTEXU = {
   tShingle: { value: blank as THREE.Texture }, tSlate: { value: blank as THREE.Texture },
   uBOn: { value: new THREE.Vector4() }, uBOn2: { value: 0 }, uBM: { value: new THREE.Vector4(1, 1.2, 2.5, 3.5) }, uBM2: { value: 2.4 },
   uBrickMean: v3(), uSidingMean: v3(), uStuccoMean: v3(), uShingleMean: v3(), uSlateMean: v3(),
+  /** what kind of shop each storefront is, on a grid around Coolidge Corner (filled in by the showcase) */
+  tShop: { value: new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat) as THREE.Texture }, uShopBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
 
 const got = new Map<Slot, LoadedTex>();

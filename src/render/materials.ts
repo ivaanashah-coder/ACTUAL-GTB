@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TEXU, BTEXU } from './textures';
 import { GU, GLOW_GLSL } from './glowPools';
-import { BUMPF, FACADE, GROUND, NOISE } from './glsl';
+import { BUMPF, FACADE, GROUND, NOISE, SHOPF } from './glsl';
 
 /** shared uniforms driven by the sky / weather system */
 export const U = {
@@ -27,7 +27,7 @@ vWall=aWall;vInfo=aInfo;vBase=aBase;vWP=(modelMatrix*vec4(transformed,1.0)).xyz;
         .replace('#include <project_vertex>', mask ? `#include <project_vertex>
 {ivec2 tc=ivec2(floor(aBase/500.),floor(aWall.y/500.));if(tc.x>=0&&tc.y>=0&&tc.x<32&&tc.y<32&&texelFetch(uTileMask,tc,0).r>.5)gl_Position=vec4(2.,2.,2.,1.);}` : '#include <project_vertex>');
     sh.fragmentShader = 'uniform float uNight;uniform float uSnow;varying vec2 vWall;varying vec4 vInfo;varying vec3 vWP;varying vec3 vWN;varying float vBase;\n' + NOISE + BUMPF + GLOW_GLSL
-      + (opts.far ? '' : 'uniform sampler2D tBrick,tSiding,tStucco,tShingle,tSlate;uniform vec4 uBOn,uBM;uniform float uBOn2,uBM2;uniform vec3 uBrickMean,uSidingMean,uStuccoMean,uShingleMean,uSlateMean;\n'
+      + (opts.far ? '' : 'uniform sampler2D tBrick,tSiding,tStucco,tShingle,tSlate;uniform vec4 uBOn,uBM;uniform float uBOn2,uBM2;uniform vec3 uBrickMean,uSidingMean,uStuccoMean,uShingleMean,uSlateMean;uniform sampler2D tShop;uniform vec4 uShopBox;\n' + SHOPF
         + 'float lumi(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}\n')
       + 'float pRough=.85,pMetal=0.,pH=0.;vec3 pEmis=vec3(0.);\n'
       + sh.fragmentShader

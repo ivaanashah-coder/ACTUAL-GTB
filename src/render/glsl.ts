@@ -74,6 +74,15 @@ if(st<8.5&&wall){
           vec3 pc=.5+.5*cos(6.28*(pr+vec3(0.,.33,.67)));pc=mix(pc,vec3(.9),.25);
           float ph=.18+.18*fract(pr*9.);if(fy2<.08)rc=vec3(.3,.29,.28);else if(fy2<.08+ph/.42*.9&&pr>.18)rc=pc*(.75+.25*step(.12,fract(a/.16)));}
         if(tt==tz&&hy<1.&&abs(hp.x-1.6)<1.1&&sh>.55&&sh<.8)rc=vec3(.25,.18,.12);}
+      // a known business: its own walls, floor, wall displays and the things standing in the room
+      float th=shopTheme(vWP-N3*.3);
+      if(th>.5){
+        if(tt==ty&&ru<0.)rc=shopFloorC(th,hp.xz,rc)*(.6+.4*smoothstep(0.,1.5,min(hp.x,3.2-hp.x)));
+        else if(tt!=ty){float a=tt==tz?hp.x:hp.z;vec4 bk=shopBack(th,a,hp.y,seed*37.+bay,shopWallC(th,wc)*(.85+.15*vnoise(vec2(a,hp.y)*2.)));rc=bk.rgb*bk.a;}
+        for(int li=1;li>=0;li--){float zl=li==1?2.8:1.2;float t1=zl/ri;if(t1<tt){vec2 pp=vec2(gu+ra*t1,gy+ru*t1);
+          if(pp.x>0.&&pp.x<3.2&&pp.y>0.&&pp.y<H){vec4 o=shopObj(th,float(li),pp,sh,seed*37.+bay);
+            if(o.a>1.5)rc=o.rgb*2.;else if(o.a>.99)rc=o.rgb;else if(o.a>0.)rc=mix(rc,o.rgb,o.a);}}}
+      }
       rc*=mix(1.,.6,clamp(tt/(D*1.6),0.,1.));
       vec3 lamp=mix(vec3(1.,.86,.68),vec3(.92,.96,1.),step(.7,sh));
       base=vec3(.012,.014,.017);pEmis+=rc*lamp*(.16+uNight*.55)*smoothstep(2.8,2.55,y);}
@@ -162,3 +171,86 @@ export const GROUND = `    {float k=floor(vKind+.5);vec2 p=vWP.xz;vec3 c;float n
     if(k>.5&&k<1.5)pH=(n3*.004+fbm(p*1.3)*.004)*(1.-uWet*smoothstep(.56,.66,fbm(p*.09+17.)));if(k>1.5&&k<2.5){vec2 sf2=fract(p/1.6);float jd2=min(min(sf2.x,1.-sf2.x),min(sf2.y,1.-sf2.y));pH=-(1.-smoothstep(0.,.03,jd2))*.008+n3*.002+(h21(floor(p/1.6))-.5)*.004;}
     if(soft){c=mix(c,snow,sAmt);pRough=mix(.97,.7,sAmt);pSpark=sAmt*step(.985,h21(floor(p*22.)))*aaS;pH=fbm(p*.8)*.07*sAmt+n3*.004;}
     diffuseColor.rgb=c*.6;}`;
+
+// Shop rooms seen through Coolidge Corner storefront windows, one look per kind of business. The showcase writes
+// a theme number per metre of facade into tShop (see world/showcase.ts THEME): 1 restaurant, 2 pizzeria/diner,
+// 3 café or bakery, 4 bar or liquor store, 5 clothing, 6 books/comics/toys/gifts, 7 salon, 8 gym or studio,
+// 9 phone/eyewear/gallery/office (white room), 10 jewellery, 11 grocery or pharmacy, 12 post office or service.
+// The room behind each bay is traced as a box (FACADE); these add wall colours, what hangs on the walls, and
+// things standing in the room on two see-through planes (1.2 m and 2.8 m in), for parallax.
+export const SHOPF = `
+float shopTheme(vec3 wp){vec2 q=(wp.xz-uShopBox.xy)/uShopBox.zw;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return floor(texture2D(tShop,q).r*255.+.5);}
+vec3 shopHue(float h){return .5+.5*cos(6.28*(h+vec3(0.,.33,.67)));}
+vec3 shopWallC(float th,vec3 wc){
+  if(th==1.)return vec3(.42,.28,.2);if(th==2.)return vec3(.85,.78,.62);if(th==3.)return vec3(.62,.5,.38);if(th==4.)return vec3(.22,.16,.12);
+  if(th==5.)return vec3(.86,.84,.8);if(th==6.)return vec3(.4,.32,.24);if(th==7.)return vec3(.9,.8,.82);if(th==8.)return vec3(.18,.19,.21);
+  if(th==9.)return vec3(.95);if(th==10.)return vec3(.2,.17,.15);if(th==11.)return vec3(.9,.9,.88);return wc;}
+vec3 shopFloorC(float th,vec2 q,vec3 rc){
+  if(th==2.){float ck=mod(floor(q.x/.4)+floor(q.y/.4),2.);return mix(vec3(.85,.83,.8),vec3(.06),ck);}
+  if(th==1.||th==3.||th==4.||th==6.||th==10.)return vec3(.36,.22,.12)*(.85+.25*h21(floor(q*vec2(1.,5.))));
+  if(th==8.)return vec3(.08,.08,.09);if(th==9.||th==7.)return vec3(.88,.87,.85);return rc;}
+// back and side walls: colour, and in .w a glow factor (0 or 1: plain)
+vec4 shopBack(float th,float a,float hy,float sd,vec3 c){
+  if(th>=1.&&th<=3.&&hy>1.7&&hy<2.5&&fract(a/1.6)>.15&&fract(a/1.6)<.85){float l=fract((hy-1.7)/.16);return vec4(l<.3&&fract(a*3.)<.7?vec3(.9,.88,.8):vec3(.05),1.);}
+  if(th==4.&&hy>.9&&hy<2.5){float row=fract((hy-.9)/.4);float b=fract(a/.09);float pr=h21(vec2(floor(a/.09),floor((hy-.9)/.4)+sd));
+    if(row<.06)return vec4(vec3(.25,.18,.12),1.);
+    if(row<.7&&abs(b-.5)<.25&&(row<.5||abs(b-.5)<.08))return vec4(mix(vec3(.15,.35,.12),vec3(.55,.3,.1),pr),1.6);return vec4(vec3(.3,.2,.12),1.);}
+  if(th==5.&&hy>.3&&hy<2.2){float row=fract((hy-.3)/.38);if(row<.07)return vec4(vec3(.8),1.);if(row<.55&&fract(a/.32)>.08)return vec4(shopHue(h21(vec2(floor(a/.32),floor(hy/.38)+sd)))*.6+.2,1.);}
+  if(th==6.&&hy>.1&&hy<2.4){float row=fract((hy-.1)/.38);if(row<.08)return vec4(vec3(.3,.2,.12),1.);float pr=h21(vec2(floor(a/.045),floor((hy-.1)/.38)+sd*9.));
+    if(row<.75+.2*pr)return vec4(mix(shopHue(pr),vec3(.35,.25,.2),.35)*(fract(a/.045)<.12?.5:1.),1.);return vec4(vec3(.18,.13,.1),1.);}
+  if((th==7.||th==8.)&&hy>.8&&hy<2.2){float f=fract(a/(th==8.?3.2:1.2));if(f>.1&&f<.9)return vec4(vec3(.55,.62,.7)+.2*fract(hy*1.5+a*.7),1.3);return vec4(vec3(.2),1.);}
+  if(th==9.&&hy>1.1&&hy<2.4&&abs(fract(a/3.2)-.5)<.3)return vec4(mix(vec3(.15,.25,.7),vec3(.6,.2,.6),(hy-1.1)/1.3),1.6);
+  if(th==10.&&hy>1.2&&hy<2.2&&fract(a)<.7)return vec4(vec3(.12,.1,.2),1.);
+  if(th==11.&&hy<2.3){if(fract(a)<.06)return vec4(vec3(.2),1.);return vec4(vec3(.75,.85,.95)*(fract(hy/.45)<.08?.5:1.)*(.8+.4*h21(vec2(floor(a/.12),floor(hy/.45)))),1.8);}
+  if(th==12.&&hy>.6&&hy<2.4&&fract(a/.4)<.9&&fract(hy/.3)<.85&&a<1.6)return vec4(vec3(.7,.6,.35),1.);
+  return vec4(c,1.);}
+// things in the room on plane L (0 near, 1 far), x across the bay (0-3.2 m), y up from the floor.
+// alpha 0: nothing there; between 0 and 1: glass; 1: solid; 2: lit
+vec4 shopObj(float th,float L,vec2 p,float sh,float sd){
+  float x=p.x,y=p.y;
+  if(th==1.||th==2.||(th==3.&&L>.5)){
+    float k=floor(x/1.6+L*.5+sh);float cx=fract(x/1.6+L*.5+sh)*1.6-.8;float ax=abs(cx);
+    if(L>.5&&ax<.12&&y>2.25&&y<2.4)return vec4(vec3(1.,.8,.5),2.);
+    if(L>.5&&ax<.008&&y>2.4)return vec4(vec3(.1),1.);
+    if(th==1.&&L<.5&&ax<.42&&y>.45&&y<.77)return vec4(vec3(.9,.88,.84),1.);
+    if(ax<.42&&y>.72&&y<.77)return vec4(th==2.?vec3(.6,.12,.1):th==3.?vec3(.85):vec3(.32,.2,.11),1.);
+    if(ax<.035&&y<.72)return vec4(vec3(.1),1.);
+    if(h21(vec2(k,sd+L))>.45){float px=cx-.62;if(length(vec2(px,y-1.15))<.11)return vec4(vec3(.8,.6,.48),1.);if(abs(px)<.16&&y>.45&&y<1.03)return vec4(shopHue(h21(vec2(k,sd)))*.6,1.);}
+    if(abs(ax-.62)<.18&&y>.42&&y<.47)return vec4(vec3(.15,.1,.07),1.);if(abs(ax-.79)<.02&&y<.95)return vec4(vec3(.15,.1,.07),1.);if(abs(ax-.45)<.02&&y<.44)return vec4(vec3(.15,.1,.07),1.);
+    return vec4(0.);}
+  if(th==3.){
+    if(x>.25&&x<2.95){if(y<.95)return vec4(vec3(.32,.2,.12),1.);if(y<.98)return vec4(vec3(.15),1.);
+      if(y<1.3&&x<1.8){float d=length(vec2(fract(x/.16)-.5,(y-1.06)/.16));if(d<.35)return vec4(vec3(.8,.5,.22),2.);return vec4(vec3(.9,.92,.95)*.6,.5);}
+      if(x>2.2&&x<2.6&&y<1.45)return vec4(vec3(.7,.7,.72),1.);}
+    return vec4(0.);}
+  if(th==4.){
+    if(L<.5){if(y>.98&&y<1.08&&x>.1&&x<3.1)return vec4(vec3(.12,.07,.04),1.);if(y<.98&&x>.1&&x<3.1)return vec4(vec3(.25,.14,.08),1.);return vec4(0.);}
+    float cx=fract(x/.7)*.7-.35;if(abs(cx)<.17&&y>.74&&y<.8)return vec4(vec3(.5,.1,.08),1.);if(abs(cx)<.02&&y<.74)return vec4(vec3(.6),1.);return vec4(0.);}
+  if(th==5.){
+    if(L<.5){if(abs(y-1.42)<.012&&x>.25&&x<2.95)return vec4(vec3(.7),1.);float pr=h21(vec2(floor(x/.07),sd));
+      if(y<1.4&&y>1.4-(.5+.3*pr)&&fract(x/.07)>.1&&x>.3&&x<2.9)return vec4(mix(shopHue(pr),vec3(.15),.45*step(.5,fract(pr*7.))),1.);return vec4(0.);}
+    float mx=x-1.6-(sh-.5);if(length(vec2(mx,y-1.62))<.1)return vec4(vec3(.85,.82,.78),1.);if(abs(mx)<.18-.04*(y-1.)&&y>.7&&y<1.5)return vec4(shopHue(sh*3.)*.5,1.);if(abs(mx)<.015&&y<.7)return vec4(vec3(.1),1.);return vec4(0.);}
+  if(th==6.){
+    if(L<.5&&x>.8&&x<2.4){if(y<.75)return vec4(vec3(.3,.2,.12),1.);if(y<.86)return vec4(shopHue(h21(vec2(floor(x/.2),sd)))*.6+.15,1.);}return vec4(0.);}
+  if(th==7.){
+    if(L>.5)return vec4(0.);float k=floor(x/1.2);float cx=fract(x/1.2)*1.2-.6;
+    if(h21(vec2(k,sd))>.4){if(length(vec2(cx,y-1.3))<.1)return vec4(vec3(.42,.3,.22),1.);if(abs(cx)<.15&&y>.6&&y<1.2)return vec4(shopHue(sh)*.5+.2,1.);}
+    if(abs(cx)<.24&&y>.45&&y<.62)return vec4(vec3(.15,.12,.13),1.);if(abs(cx)<.24&&y>.62&&y<1.2&&cx>.12)return vec4(vec3(.15,.12,.13),1.);if(abs(cx)<.05&&y<.45)return vec4(vec3(.65),1.);
+    return vec4(0.);}
+  if(th==8.){
+    float k=floor(x/1.1+L*.4);float cx=fract(x/1.1+L*.4)*1.1-.55;
+    if(L<.5&&h21(vec2(k,sd))>.5){if(length(vec2(cx,y-1.62))<.1)return vec4(vec3(.7,.5,.4),1.);if(abs(cx)<.14&&y>.95&&y<1.52)return vec4(shopHue(sh+.3)*.5,1.);if(abs(abs(cx)-.06)<.04&&y>.2&&y<.95)return vec4(vec3(.1),1.);}
+    if(y<.2&&abs(cx)<.4)return vec4(vec3(.06),1.);if(abs(cx-.32)<.03&&y<1.2)return vec4(vec3(.25),1.);if(abs(cx-.3)<.12&&y>1.2&&y<1.32)return vec4(vec3(.2,.6,1.),2.);
+    return vec4(0.);}
+  if(th==9.){
+    if(L>.5)return vec4(0.);float cx=fract(x/1.6+.5)*1.6-.8;
+    if(abs(cx)<.6&&y>.82&&y<.88)return vec4(vec3(.8,.68,.5),1.);if(abs(cx)<.55&&y<.82&&y>.1)return vec4(vec3(.86,.84,.8),1.);
+    if(y>.88&&y<1.02&&abs(fract(cx/.24)-.5)<.2&&abs(cx)<.55)return vec4(vec3(.35,.6,1.),2.);return vec4(0.);}
+  if(th==10.){
+    if(L<.5&&x>.15&&x<3.05){if(y<.85)return vec4(vec3(.08,.07,.06),1.);if(y<1.15){vec2 q=vec2(fract(x/.11),fract((y-.85)/.1));if(length(q-.5)<.2)return vec4(vec3(1.,.85,.4),2.);return vec4(vec3(.9,.95,1.)*.5,.5);}}return vec4(0.);}
+  if(th==11.){
+    if(L<.5&&x>.4&&x<2.8&&y<1.5){float row=fract(y/.37);if(row<.08)return vec4(vec3(.7),1.);return vec4(shopHue(h21(vec2(floor(x/.14),floor(y/.37)+sd)))*.55+.2,1.);}return vec4(0.);}
+  if(th==12.){
+    if(L<.5&&x>.2&&x<3.){if(y<1.)return vec4(vec3(.35,.38,.42),1.);if(y<1.05)return vec4(vec3(.85),1.);}return vec4(0.);}
+  return vec4(0.);}
+`;
