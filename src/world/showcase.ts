@@ -13,6 +13,8 @@ import { Terrain } from './terrain';
 import { mulberry32 } from '../core/math';
 import { foliageMaterial } from '../render/materials';
 import { leafCards, leafTexture, lampModel } from './props';
+import { storefront, BRAND } from './storefront';
+import { shopType } from './shopTypes';
 
 export interface ShowPlace { n: string; k: string; x: number; z: number }
 export interface ShowcaseData { center: { x: number; z: number }; radius: number; places: ShowPlace[] }
@@ -41,6 +43,7 @@ export class Showcase {
   private pending: ShowPlace[] = [];
   private placed: { x: number; z: number; tx: number; tz: number; w: number }[] = [];
   private glow: THREE.MeshStandardMaterial[] = [];
+  private spin: THREE.Object3D[] = [];
   private lampHeads: THREE.MeshStandardMaterial;
   private lights: THREE.PointLight[] = [];
   private furnished = false; private nextTry = 0; private tries = 0;
@@ -60,6 +63,7 @@ export class Showcase {
   /** call every frame; builds lazily once the buildings around the player have streamed in */
   update(px: number, pz: number, night: number, now: number) {
     for (const m of this.glow) m.emissiveIntensity = 0.25 + night * 1.6;
+    for (const o of this.spin) o.rotation.y += 0.03;
     this.lampHeads.emissiveIntensity = night * 3.2;
     for (const l of this.lights) l.intensity = night * 14;
     if (now < this.nextTry || !this.inside(px, pz, 250)) return;
@@ -84,8 +88,8 @@ export class Showcase {
     if (!hit) return 'retry';
     const nx = hit.n.x, nz = hit.n.z, nl = Math.hypot(nx, nz); if (nl < 0.5 || hit.t < 3) return 'skip';
     const fx = nx / nl, fz = nz / nl; const tx = -fz, tz = fx; // facade normal, tangent
-    const [bg, fg, font] = STYLE[p.k] ?? STYLE.shop;
-    const name = p.n.length > 26 ? p.n.slice(0, 25) + '…' : p.n;
+    const [bg0, fg0, font] = STYLE[p.k] ?? STYLE.shop; const [bg, fg] = BRAND[p.n] ?? [bg0, fg0];
+    const name = p.n.length > 30 ? p.n.slice(0, 29) + '…' : p.n;
     const w = Math.min(7, Math.max(2.4, name.length * 0.3 + 1.1));
     // keep clear of signs already on this facade
     let cx = hit.p.x, cz = hit.p.z;
@@ -104,8 +108,10 @@ export class Showcase {
     const h = 0.72; const tex = signTexture(name, bg, fg, font, w / h);
     const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.5, metalness: 0.1 });
     this.glow.push(mat);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), [FRAME, FRAME, FRAME, FRAME, mat, FRAME]);
-    board.position.set(cx + fx * 0.1, gy + 4.05, cz + fz * 0.1); board.rotation.y = Math.atan2(fx, fz); board.castShadow = true;
+    // a sign box that sits in the band between the storefront's two stone ledges (3.3 m and 4.2 m) and
+    // stands out past them, so no ledge or trim line can cross its face
+    const board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), [FRAME, FRAME, FRAME, FRAME, mat, FRAME]);
+    board.position.set(cx + fx * 0.2, gy + 3.78, cz + fz * 0.2); board.rotation.y = Math.atan2(fx, fz); board.castShadow = true;
     this.group.add(board);
     // projecting blade sign for every other restaurant, cafe or bar, as on Harvard Street
     if ((p.k === 'food' || p.k === 'cafe' || p.k === 'bar') && this.placed.length % 2 === 0) {
@@ -113,10 +119,12 @@ export class Showcase {
       const bm = new THREE.MeshStandardMaterial({ map: bt, emissiveMap: bt, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.5 }); this.glow.push(bm);
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.6, 0.96), [bm, bm, FRAME, FRAME, FRAME, FRAME]);
       const ex = cx - tx * (w / 2 + 0.4), ez = cz - tz * (w / 2 + 0.4);
-      blade.position.set(ex + fx * 0.65, gy + 3.25, ez + fz * 0.65); blade.rotation.y = Math.atan2(tx, tz); this.group.add(blade);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.2), FRAME); arm.position.set(ex + fx * 0.6, gy + 3.6, ez + fz * 0.6); arm.rotation.y = Math.atan2(fx, fz); this.group.add(arm);
+      blade.position.set(ex + fx * 0.65, gy + 4.7, ez + fz * 0.65); blade.rotation.y = Math.atan2(tx, tz); this.group.add(blade);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.2), FRAME); arm.position.set(ex + fx * 0.6, gy + 5.05, ez + fz * 0.6); arm.rotation.y = Math.atan2(fx, fz); this.group.add(arm);
     }
     this.placed.push({ x: cx, z: cz, tx, tz, w });
+    // the shop window, door and what stands outside, made to look like this kind of business
+    if (OPEN.has(p.k) && p.k !== 'bank') storefront({ group: this.group, glow: this.glow, spin: this.spin, solid: (a, b, c, x, y, z) => this.solid(a, b, c, x, y, z) }, p.n, shopType(p.n, p.k), cx, cz, gy, fx, fz, w, this.placed.length * 31 + 7);
     if (OPEN.has(p.k)) this.fronts.push({ id: this.fronts.length + 1, name: p.n, kind: p.k, x: cx + fx * 1.3, y: gy, z: cz + fz * 1.3, fx, fz, robbedAt: -1e9 });
     return 'ok';
   }
