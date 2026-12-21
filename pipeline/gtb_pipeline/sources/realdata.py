@@ -264,9 +264,78 @@ def apply(W: World, folder: str, log=print):
                 kept.append((kind, float(verts[a][0]), float(verts[a][1]), float(verts[b_][0]), float(verts[b_][1]), float(verts[c_][0]), float(verts[c_][1])))
                 added += 1
     W.lot_ground = kept
+    joined = _reach_road(W, foot, btree)
     W.credits.append("House styles and storeys: MassGIS Property Tax Parcels (Brookline assessor)")
     log(f"  real-world houses: {sum(v for k, v in stats.items() if k in HOUSE)} shaped by assessor style, "
         f"{stats['garage'] + stats['osm garage']} garages, {stats['osm roof']} OSM roof shapes")
     log(f"  driveways: {len(drives)} from OpenStreetMap ({added} triangles) replace {removed} estimated triangles on {len(lots_hit)} lots")
     top = ", ".join(f"{k.lower()} {v}" for k, v in stats.most_common(8) if k in HOUSE)
     log(f"  styles: {top}")
+    log(f"  driveways joined to the road: {joined}")
+
+
+def _reach_road(W: World, foot, btree) -> int:
+    """Every driveway runs to the street: where one stops short, pave the gap from its street end straight
+    to the nearest road surface (the sidewalk sits over the joining strip, like a curb cut)."""
+    import mapbox_earcut as earcut
+    from shapely.geometry import Polygon, LineString, Point
+    from shapely.strtree import STRtree
+    from shapely.ops import unary_union, nearest_points
+    roads = [Polygon(t) for t in W.landcover.get("road", [])]
+    roads = [g for g in roads if g.is_valid and g.area > 0.05]
+    if not roads:
+        return 0
+    rtree = STRtree(roads)
+    by_kind = {}
+    for g in W.lot_ground:
+        if g[0] == 15:
+            by_kind.setdefault(g[0], []).append(Polygon([(g[1], g[2]), (g[3], g[4]), (g[5], g[6])]).buffer(0.02))
+    n = 0
+    for kind, tris in by_kind.items():
+        merged = unary_union(tris)
+        for d in (list(merged.geoms) if hasattr(merged, "geoms") else [merged]):
+            if d.area < 8:
+                continue
+            m = np.asarray(d.minimum_rotated_rectangle.exterior.coords)[:4]
+            e0, e1 = m[1] - m[0], m[2] - m[1]
+            if np.hypot(*e0) < np.hypot(*e1):
+                e0, e1 = e1, e0
+            width = float(np.clip(np.hypot(*e1), 2.6, 3.6))
+            if np.hypot(*e0) < 3:
+                continue
+            c = m.mean(0); u = e0 / np.hypot(*e0)
+            best = None
+            for end in (c + e0 / 2, c - e0 / 2):
+                pe = Point(end)
+                near = rtree.query(pe.buffer(30))
+                if not len(near):
+                    continue
+                rr = min((roads[i] for i in near), key=lambda g: g.distance(pe))
+                dist = rr.distance(pe)
+                if best is None or dist < best[0]:
+                    best = (dist, end, rr)
+            if best is None or best[0] < 0.4 or best[0] > 30:
+                continue
+            dist, end, rr = best
+            p0, p1 = nearest_points(Point(end), rr)
+            v = np.array([p1.x - end[0], p1.y - end[1]]); L = np.hypot(*v)
+            if L < 1e-3:
+                continue
+            v /= L
+            # start a little inside the driveway and finish half a metre into the road
+            a = np.asarray(end) - v * 1.0; b = np.asarray([p1.x, p1.y]) + v * 0.5
+            strip = LineString([tuple(a), tuple(b)]).buffer(width / 2, cap_style=2, join_style=2)
+            near = [foot[i] for i in btree.query(strip) if foot[i].intersects(strip)]
+            if near:
+                strip = strip.difference(unary_union(near))
+                if strip.is_empty or strip.length == 0:
+                    continue
+            for part in (list(strip.geoms) if hasattr(strip, "geoms") else [strip]):
+                if part.geom_type != "Polygon" or part.area < 1:
+                    continue
+                rings = [np.asarray(part.exterior.coords)[:-1]] + [np.asarray(r.coords)[:-1] for r in part.interiors]
+                verts = np.vstack(rings); ends = np.cumsum([len(r) for r in rings]).astype(np.uint32)
+                for i0, i1, i2 in earcut.triangulate_float64(verts, ends).reshape(-1, 3):
+                    W.lot_ground.append((kind, float(verts[i0][0]), float(verts[i0][1]), float(verts[i1][0]), float(verts[i1][1]), float(verts[i2][0]), float(verts[i2][1])))
+            n += 1
+    return n
