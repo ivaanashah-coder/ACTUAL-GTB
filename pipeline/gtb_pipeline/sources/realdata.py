@@ -131,7 +131,7 @@ def apply(W: World, folder: str, log=print):
         return
     P = json.load(open(pp))["parcels"]
     O = json.load(open(op)) if os.path.exists(op) else {"driveways": [], "buildings": []}
-    polys, recs = [], []
+    polys, recs, P_ok = [], [], []
     for p in P:
         try:
             g = _poly(p["rings"]) if len(p["rings"]) == 1 else unary_union([_poly([r]) for r in p["rings"]])
@@ -139,7 +139,7 @@ def apply(W: World, folder: str, log=print):
             continue
         if g.is_empty:
             continue
-        polys.append(g); recs.append(p["recs"])
+        polys.append(g); recs.append(p["recs"]); P_ok.append(p)
     ptree = STRtree(polys)
     foot = [Polygon(b.rings[0]).buffer(0) for b in W.buildings]
     btree = STRtree(foot)
@@ -211,6 +211,28 @@ def apply(W: World, folder: str, log=print):
         if rsh:
             _shape(b, rsh[0], rsh[1], b.floors); stats["osm roof"] += 1
 
+    # measured roofs and porches from the USGS lidar scan (scripts/lidar_houses.py) override the estimates
+    lp = os.path.join(folder, "lidar.json")
+    L = json.load(open(lp)) if os.path.exists(lp) else {"houses": [], "driveways": [], "lawn_lots": []}
+    for h in L["houses"]:
+        i = h["i"]
+        if i >= len(W.buildings):
+            continue
+        b = W.buildings[i]
+        c = foot[i].centroid
+        if abs(c.x - h["c"][0]) > 2 or abs(c.y - h["c"][1]) > 2 or b.tier >= 2:
+            continue                                   # footprints changed since the scan was measured
+        b.roof_rects = [tuple(r) for r in h["rects"]]
+        if h["roof"] == "flat":
+            b.roof, b.roof_h = R["flat"], 0.0
+        else:
+            b.roof = R[h["roof"]]
+            b.roof_h = float(min(max(h["rh"], 0.6), max(0.6, b.h - 2.4)))
+        if b.porch != STACKED:
+            b.porch = h["porch"]
+        stats["lidar"] += 1
+        stats["lidar " + h["roof"]] += 1
+
     # driveways mapped in OSM replace the estimated driveways on the lots they cross
     import mapbox_earcut as earcut
     x0, z0, x1, z1 = W.bounds
@@ -240,6 +262,29 @@ def apply(W: World, folder: str, log=print):
         hit = [pave[i] for i in ptree2.query(area) if pave[i].intersects(area)]
         if hit:
             drives[n] = (kind, area.difference(unary_union(hit).buffer(0.05)))
+    # then driveways measured from the lidar (dark asphalt against lawn), on lots OSM doesn't cover;
+    # lots whose side yards the scan shows clearly as lawn lose their estimated driveway
+    pid = {p["id"]: k for k, p in enumerate(P_ok)}
+    n_lidar = 0
+    for d in L["driveways"]:
+        k = pid.get(d["lot"])
+        if k is None or k in lots_hit:
+            continue
+        cx, cz, a, A, B = d["rect"]; ca, sa = math.cos(a), math.sin(a)
+        area = Polygon([(cx + ca * u - sa * v, cz + sa * u + ca * v) for u, v in [(-A, -B), (A, -B), (A, B), (-A, B)]])
+        near = [foot[i] for i in btree.query(area) if foot[i].intersects(area)]
+        if near:
+            area = area.difference(unary_union(near))
+        hit = [pave[i] for i in ptree2.query(area) if pave[i].intersects(area)]
+        if hit:
+            area = area.difference(unary_union(hit).buffer(0.05))
+        if area.is_empty or area.area < 4:
+            continue
+        drives.append((15, area)); lots_hit.add(k); n_lidar += 1
+    for lid in L.get("lawn_lots", []):
+        k = pid.get(lid)
+        if k is not None and k not in lots_hit:
+            lots_hit.add(k); stats["lawn"] += 1
     hit_polys = [polys[i] for i in lots_hit]
     htree = STRtree(hit_polys) if hit_polys else None
     kept = []
@@ -266,9 +311,13 @@ def apply(W: World, folder: str, log=print):
     W.lot_ground = kept
     joined = _reach_road(W, foot, btree)
     W.credits.append("House styles and storeys: MassGIS Property Tax Parcels (Brookline assessor)")
+    if L["houses"]:
+        W.credits.append("Roof shapes, porches and driveways measured from USGS 3DEP lidar (MA_CentralEastern_1_2021)")
     log(f"  real-world houses: {sum(v for k, v in stats.items() if k in HOUSE)} shaped by assessor style, "
         f"{stats['garage'] + stats['osm garage']} garages, {stats['osm roof']} OSM roof shapes")
-    log(f"  driveways: {len(drives)} from OpenStreetMap ({added} triangles) replace {removed} estimated triangles on {len(lots_hit)} lots")
+    log(f"  lidar: {stats['lidar']} roofs measured (flat {stats['lidar flat']}, gabled {stats['lidar gabled']}, hipped {stats['lidar hipped']}, pyramidal {stats['lidar pyramidal']}); "
+        f"{n_lidar} driveways measured, {stats['lawn']} lots seen to have none")
+    log(f"  driveways: {len(drives) - n_lidar} from OpenStreetMap ({added} triangles) replace {removed} estimated triangles on {len(lots_hit)} lots")
     top = ", ".join(f"{k.lower()} {v}" for k, v in stats.most_common(8) if k in HOUSE)
     log(f"  styles: {top}")
     log(f"  driveways joined to the road: {joined}")
