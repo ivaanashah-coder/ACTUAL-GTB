@@ -11,6 +11,7 @@
     "server": "node --experimental-strip-types server/index.ts",
     "typecheck": "tsc --noEmit",
     "world": "cd pipeline && python3 -m gtb_pipeline build",
+    "realdata": "cd pipeline && python3 scripts/fetch_realdata.py",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "textures": "node scripts/textures.mjs",
     "bridges": "node scripts/bridges.mjs",

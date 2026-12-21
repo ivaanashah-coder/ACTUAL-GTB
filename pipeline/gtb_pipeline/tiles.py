@@ -66,7 +66,7 @@ def build(W: World, out: str, log=print):
             for (x, z, a, A_, B_) in b.roof_rects:
                 rect.append((x - cx, z - cz, a, A_, B_))
             bf.append((b.h, b.mh, b.roof_h, b.parapet, ground))
-            bi.append((rs, len(b.rings), b.style | (b.tier << 8) | (b.hsrc << 12), b.roof, b.facade, b.roof_col,
+            bi.append((rs, len(b.rings), b.style | (b.tier << 8) | (b.hsrc << 12) | (getattr(b, 'porch', 0) << 16), b.roof, b.facade, b.roof_col,
                        rcs, len(b.roof_rects), (min(b.floors, 511) << 12) | int(b.seed * 4095)))
             if b.name or b.addr:
                 names[k] = [b.name, b.addr]

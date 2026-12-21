@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 import argparse, glob, json, os, time
-from .sources import legacy, boston3d, overture
+from .sources import legacy, boston3d, overture, realdata
 from . import detail, tiles, regions, roads as roadgen
 from .geo import lonlat_to_local
 
@@ -18,6 +18,8 @@ def cmd_build(a):
     t = time.time()
     print("[1/5] legacy map data")
     W = legacy.load(a.legacy)
+    print("[1a] real-world house styles, porches and driveways")
+    realdata.apply(W, a.realdata)
     if a.expand:
         lon0, lat0, lon1, lat1 = (float(v) for v in a.expand.split(","))
         print("[1b] Overture expansion", a.expand)
@@ -79,6 +81,7 @@ def main():
     b.add_argument("--boston", default=os.path.join(ROOT, "data", "boston3d"))
     b.add_argument("--detail", default=os.path.join(HERE, "config", "detail.json"))
     b.add_argument("--out", default=os.path.join(ROOT, "public", "world"))
+    b.add_argument("--realdata", default=os.path.join(ROOT, "data", "realdata"))
     b.add_argument("--expand", help="lon0,lat0,lon1,lat1 box to add from Overture")
     b.set_defaults(fn=cmd_build)
     i = sp.add_parser("inspect")

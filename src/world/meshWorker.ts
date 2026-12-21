@@ -453,20 +453,42 @@ function buildTile(m: TileMsg, A: Arrays, H: any) {
         // cap the wall top so footprints the roof rectangles miss never show a hole
         for (const [a, b, c] of roofTris(rings.map((r) => r[0]))) gb.tri([a[0], eave - 0.14, a[1]], [b[0], eave - 0.14, b[1]], [c[0], eave - 0.14, c[1]], [0, 1, 0], rcol, [9, 0, seed, 0]);
       }
-      // porches on the front edge
+      // porches on the front edge. The pipeline says which kind from the assessor's house style
+      // (sf bits 16-18): 1 none, 2 entry portico with a stoop, 3 full-width front porch, 4 a porch on
+      // every floor (two- and three-deckers); 0 means unknown and keeps the old estimate by style.
+      const pcode = (sf >> 16) & 7;
+      const want = pcode || (st === 1 ? 4 : (st === 2 || st === 3 || st === 8) && hash(seed * 11) < 0.55 ? 3 : 1);
       const r0 = rings[0][0], f0 = rings[0][1]; const fi = f0.findIndex((f) => f & 2);
-      if (fi >= 0 && (st === 1 || ((st === 2 || st === 3 || st === 8) && hash(seed * 11) < 0.55))) {
+      if (fi >= 0 && want >= 2) {
         const p = r0[fi], q = r0[(fi + 1) % r0.length]; const dx = q[0] - p[0], dz = q[1] - p[1], L = hyp(dx, dz);
-        if (L > 4) {
-          const sg = outerA < 0 ? -1 : 1; const nx = (dz / L) * sg, nz = (-dx / L) * sg;
-          const pw = Math.min(L * 0.6, st === 1 ? 5.2 : L * 0.7), depth = st === 1 ? 2.3 : 2.2;
-          const mx = (p[0] + q[0]) / 2 + (nx * depth) / 2, mz = (p[1] + q[1]) / 2 + (nz * depth) / 2; const rot = Math.atan2(dz, dx);
-          const levels = st === 1 ? Math.max(1, Math.min(3, Math.floor((eave - Math.max(0, mh)) / 3.05))) : 1;
-          const y0 = Math.max(0, mh) + (T.height(mx, mz) - g > 0 ? 0 : 0);
+        const sg = outerA < 0 ? -1 : 1; const nx = (dz / L) * sg, nz = (-dx / L) * sg; const rot = Math.atan2(dz, dx);
+        const y0 = Math.max(0, mh);
+        if (want === 2 && L > 3) {
+          // entry portico: a stone stoop with steps, two columns and a little gabled roof over the door
+          const pw = Math.min(2.6, L * 0.5), depth = 1.5; const ex = Math.cos(rot), ez = Math.sin(rot);
+          const ox = (p[0] + q[0]) / 2, oz = (p[1] + q[1]) / 2;
+          const at = (u: number, y: number, v: number) => [ox + ex * u + nx * v, y, oz + ez * u + nz * v];
+          gb.box(ox + nx * depth / 2, y0, oz + nz * depth / 2, pw, 0.42, depth, rot, STONE, [11, 0, seed, 0]);
+          gb.box(ox + nx * (depth + 0.3), y0, oz + nz * (depth + 0.3), pw * 0.75, 0.21, 0.6, rot, STONE, [11, 0, seed, 0]);
+          for (const u of [-1, 1]) { const c = at(u * (pw / 2 - 0.15), 0, depth - 0.15); gb.box(c[0], y0 + 0.42, c[2], 0.18, 2.45, 0.18, rot, TRIM, [11, 0, seed, 0]); }
+          const yE = y0 + 2.87, yA = y0 + 3.5, w = pw / 2 + 0.15, v0 = 0, v1 = depth + 0.15;
+          gb.box(ox + nx * depth / 2, yE - 0.12, oz + nz * depth / 2, pw + 0.1, 0.14, depth, rot, TRIM, [11, 0, seed, 0]);
+          const up = [nx * 0, 1, 0];
+          gb.quad(at(-w, yE, v0), at(0, yA, v0), at(0, yA, v1), at(-w, yE, v1), [-ex * 0.7, 0.7, -ez * 0.7], rcol, [10, 0, seed, 0]);
+          gb.quad(at(0, yA, v0), at(w, yE, v0), at(w, yE, v1), at(0, yA, v1), [ex * 0.7, 0.7, ez * 0.7], rcol, [10, 0, seed, 0]);
+          gb.tri(at(-w + 0.1, yE, v1 - 0.05), at(w - 0.1, yE, v1 - 0.05), at(0, yA - 0.08, v1 - 0.05), [nx, 0, nz], TRIM, [11, 0, seed, 0]);
+          void up;
+        } else if (want >= 3 && L > 4) {
+          // a front porch: deck, posts, railing and roof; on two- and three-deckers one on every floor
+          const pw = want === 4 ? Math.min(L * 0.6, 5.2) : Math.min(L * 0.85, 10), depth = want === 4 ? 2.3 : 2.4;
+          const mx = (p[0] + q[0]) / 2 + (nx * depth) / 2, mz = (p[1] + q[1]) / 2 + (nz * depth) / 2;
+          const levels = want === 4 ? Math.max(1, Math.min(3, Math.floor((eave - y0) / 3.05))) : 1;
+          const posts = Math.max(3, Math.round(pw / 2.2) + 1);
           for (let l = 0; l < levels; l++) {
             const y = y0 + l * 3.05; gb.box(mx, y + (l ? 0 : 0.05), mz, pw, 0.25, depth, rot, TRIM, [11, 0, seed, 0]);
-            for (const cp of [-0.5, 0, 0.5]) { const cxp = mx + Math.cos(rot) * cp * (pw - 0.3) + nx * (depth / 2 - 0.18), czp = mz + Math.sin(rot) * cp * (pw - 0.3) + nz * (depth / 2 - 0.18); gb.box(cxp, y + 0.25, czp, 0.2, 2.8, 0.2, rot, TRIM, [11, 0, seed, 0]); }
-            if (l > 0 || st !== 1) gb.box(mx + nx * (depth / 2 - 0.15), y + 0.25, mz + nz * (depth / 2 - 0.15), pw, 0.9, 0.08, rot, TRIM, [11, 0, seed, 0]);
+            for (let k = 0; k < posts; k++) { const cp = k / (posts - 1) - 0.5; const cxp = mx + Math.cos(rot) * cp * (pw - 0.3) + nx * (depth / 2 - 0.18), czp = mz + Math.sin(rot) * cp * (pw - 0.3) + nz * (depth / 2 - 0.18); gb.box(cxp, y + 0.25, czp, 0.2, 2.8, 0.2, rot, TRIM, [11, 0, seed, 0]); }
+            gb.box(mx + nx * (depth / 2 - 0.15), y + 0.25, mz + nz * (depth / 2 - 0.15), pw, 0.9, 0.08, rot, TRIM, [11, 0, seed, 0]);
+            if (l === 0) gb.box(mx + nx * (depth / 2 + 0.35), y, mz + nz * (depth / 2 + 0.35), Math.min(1.6, pw * 0.4), 0.2, 0.7, rot, TRIM, [11, 0, seed, 0]);
           }
           gb.box(mx, y0 + levels * 3.05, mz, pw + 0.3, 0.22, depth + 0.3, rot, rcol, [10, 0, seed, 0]);
         }

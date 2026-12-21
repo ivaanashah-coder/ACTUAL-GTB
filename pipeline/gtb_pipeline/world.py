@@ -37,6 +37,7 @@ class Building:
     tier: int = TIER_NORMAL
     mesh: tuple | None = None   # (vertices (N,3) local m, faces (M,3) int) for imported 3D models
     source: str = "legacy"
+    porch: int = 0              # 0 estimated by the client, 1 none, 2 portico/stoop, 3 front porch, 4 porch on every floor
 
     @property
     def centroid(self):
