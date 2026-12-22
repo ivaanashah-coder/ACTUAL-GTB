@@ -34,10 +34,12 @@ const TRAIN = SECTIONS * SL + (SECTIONS - 1) * GAP;
 const VMAX = 12.5, ACC = 1.1, DEC = 1.4, DWELL = 9;
 const GREEN = 0x00843d;
 const BED = 0.15;           // ballast bed above the ground
+const DOORS = [-2.8, 2.6];  // doorway centres along a half
+const FLOOR = 1.0;          // floor height inside, in a half's frame
 
 export class Trolleys {
   trains: Train[] = []; paths: Path[] = [];
-  private proto!: THREE.Group; private glass!: THREE.MeshStandardMaterial; private lamps!: THREE.MeshStandardMaterial;
+  private proto!: THREE.Group; private glass!: THREE.MeshStandardMaterial; private lamps!: THREE.MeshStandardMaterial; private inLight!: THREE.MeshStandardMaterial;
   private railGroup = new THREE.Group(); private t = 0;
 
   constructor(private H: TrolleyHost, data: TransitData) {
@@ -141,7 +143,8 @@ export class Trolleys {
     const dark = new THREE.MeshStandardMaterial({ color: 0x1d2124, roughness: 0.6, metalness: 0.3 });
     const roof = new THREE.MeshStandardMaterial({ color: 0xb9bdc0, roughness: 0.55, metalness: 0.4 });
     const door = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.5 });
-    this.glass = new THREE.MeshStandardMaterial({ color: 0x1c2a33, roughness: 0.06, metalness: 0.85, emissive: 0xffe6b8, emissiveIntensity: 0 });
+    // see-through tinted glass, so riders see out and people outside see the lit car inside
+    this.glass = new THREE.MeshStandardMaterial({ color: 0x2a3a44, roughness: 0.05, metalness: 0.6, emissive: 0xffe6b8, emissiveIntensity: 0, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
     this.lamps = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff2d0, emissiveIntensity: 0.4 });
     const tail = new THREE.MeshStandardMaterial({ color: 0x700000, emissive: 0xff1010, emissiveIntensity: 0.6 });
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; g.add(o); return o; };
@@ -167,12 +170,8 @@ export class Trolleys {
       const wb = add(new THREE.PlaneGeometry(L - 0.4, 1.05), this.glass, 0, 2.3, s * (W / 2 + 0.012), false); wb.rotation.y = s > 0 ? 0 : Math.PI;
       // window pillars
       for (let x = -L / 2 + 0.6; x < L / 2 - 0.3; x += 1.45) add(new THREE.BoxGeometry(0.1, 1.06, 0.02), silver, x, 2.3, s * (W / 2 + 0.022), false);
-      // two double doors per side
-      for (const x of [-2.8, 2.6]) {
-        add(new THREE.BoxGeometry(1.32, 2.15, 0.04), door, x, 1.6, s * (W / 2 + 0.02), false);
-        for (const dx of [-0.33, 0.33]) { const dw = add(new THREE.PlaneGeometry(0.42, 0.95), this.glass, x + dx, 2.15, s * (W / 2 + 0.045), false); dw.rotation.y = s > 0 ? 0 : Math.PI; }
-        add(new THREE.BoxGeometry(0.03, 2.1, 0.05), dark, x, 1.6, s * (W / 2 + 0.045), false);
-      }
+      // two double doorways per side (the leaves are added after merging, so they can slide open)
+      for (const x of DOORS) add(new THREE.BoxGeometry(1.4, 0.06, 0.05), dark, x, 2.7, s * (W / 2 + 0.03), false);
       // skirt over the bogies
       add(new THREE.BoxGeometry(L - 0.2, 0.4, 0.04), dark, 0, 0.78, s * (W / 2 - 0.06), false);
     }
@@ -196,9 +195,60 @@ export class Trolleys {
     }
     // accordion bellows at the rear end, towards the other half
     for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.08, 2.3, W - 0.25 + (i % 2) * 0.06), dark, -L / 2 - 0.05 - i * 0.05, 1.95, 0, false);
+    // ---- inside: floor, wall lining, ceiling with light strips, seats, grab poles and the cab partition
+    const floorM = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.9 });
+    const wallM = new THREE.MeshStandardMaterial({ color: 0xd8dcdf, roughness: 0.6, side: THREE.DoubleSide });
+    const ceilM = new THREE.MeshStandardMaterial({ color: 0xeef0f1, roughness: 0.7, side: THREE.DoubleSide });
+    const seatM = new THREE.MeshStandardMaterial({ color: 0x34466a, roughness: 0.85 });
+    const poleM = new THREE.MeshStandardMaterial({ color: 0xf2c12e, roughness: 0.35, metalness: 0.4 });
+    this.inLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 1.2 });
+    const FL = FLOOR, IW = W / 2 - 0.09;
+    add(new THREE.BoxGeometry(L - 0.3, 0.06, W - 0.16), floorM, 0, FL - 0.03, 0, false);
+    add(new THREE.BoxGeometry(L - 0.3, 0.04, W - 0.16), ceilM, 0, 3.12, 0, false);
+    for (const z of [-0.62, 0.62]) add(new THREE.BoxGeometry(L - 1.6, 0.03, 0.2), this.inLight, -0.4, 3.09, z, false);
+    const spans: [number, number][] = [[-L / 2 + 0.15, DOORS[0] - 0.72], [DOORS[0] + 0.72, DOORS[1] - 0.72], [DOORS[1] + 0.72, L / 2 - 0.15]];
+    for (const sd of [-1, 1]) {
+      for (const [a, b] of spans) add(new THREE.BoxGeometry(b - a, 0.78, 0.04), wallM, (a + b) / 2, FL + 0.39, sd * IW, false);
+      add(new THREE.BoxGeometry(L - 0.3, 0.3, 0.04), wallM, 0, 2.97, sd * IW, false);
+      // overhead grab rail
+      const rail = add(new THREE.CylinderGeometry(0.018, 0.018, L - 1.4, 8), poleM, -0.4, 2.85, sd * 0.62, false); rail.rotation.z = Math.PI / 2;
+    }
+    // seats in facing pairs between the doors, two across on each side of the aisle
+    for (const [a, b] of spans) {
+      const n = Math.floor((b - a - 0.2) / 0.85);
+      for (let k = 0; k < n; k++) {
+        const x = a + 0.5 + k * 0.85; if (x > L / 2 - 1.3) continue;         // keep clear of the cab
+        const face = k % 2 ? 1 : -1;
+        for (const sd of [-1, 1]) {
+          const z = sd * (IW - 0.47);
+          add(new THREE.BoxGeometry(0.46, 0.1, 0.88), seatM, x, FL + 0.45, z, false);
+          add(new THREE.BoxGeometry(0.08, 0.6, 0.88), seatM, x - face * 0.24, FL + 0.78, z, false);
+          add(new THREE.BoxGeometry(0.06, 0.45, 0.06), dark, x, FL + 0.2, z, false);
+        }
+      }
+    }
+    // yellow poles by each door and down the middle
+    for (const x of [DOORS[0] - 0.8, DOORS[0] + 0.8, DOORS[1] - 0.8, DOORS[1] + 0.8, 0]) for (const z of x === 0 ? [0] : [-0.5, 0.5])
+      add(new THREE.CylinderGeometry(0.02, 0.02, 3.12 - FL, 8), poleM, x, (3.12 + FL) / 2, z, false);
+    // cab partition with a window, and a frame around the passage to the other half
+    const cabX = L / 2 - 1.05;
+    add(new THREE.BoxGeometry(0.05, 0.9, W - 0.2), wallM, cabX, FL + 0.45, 0, false);
+    add(new THREE.BoxGeometry(0.05, 0.4, W - 0.2), wallM, cabX, 2.9, 0, false);
+    for (const z of [-0.8, 0.8]) add(new THREE.BoxGeometry(0.05, 1.2, 0.7), wallM, cabX, FL + 1.5, z, false);
+    for (const z of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.06, 2.1, 0.5), dark, -L / 2 + 0.12, FL + 1.05, z, false);
     const sign2 = g.getObjectByName('sign')!; sign2.removeFromParent();
     mergeStatic(g);
     g.add(sign2);
+    // sliding door leaves, each with a window, kept separate so they can open at stops
+    const leaves = new THREE.Group(); leaves.name = 'doors';
+    const leafM = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide });
+    for (const sd of [-1, 1]) for (const x of DOORS) for (const dir of [-1, 1]) {
+      const leaf = new THREE.Group(); leaf.position.set(x + dir * 0.34, FL + 0.03, sd * (W / 2 + 0.035)); leaf.userData = { x0: x + dir * 0.34, dir };
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.66, 2.0, 0.035), leafM); panel.position.y = 1.0; panel.castShadow = true; leaf.add(panel);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.9), this.glass); win.position.set(0, 1.35, sd * 0.02); win.rotation.y = sd > 0 ? 0 : Math.PI; leaf.add(win);
+      leaves.add(leaf);
+    }
+    g.add(leaves);
     this.proto = g;
   }
 
@@ -240,7 +290,7 @@ export class Trolleys {
   // ------------------------------------------------------------------ motion
   update(dt: number, focus: THREE.Vector3, cam: THREE.Vector3, riding: Train | null) {
     this.t += dt;
-    const night = this.H.night(); this.glass.emissiveIntensity = 0.05 + night * 0.5; this.lamps.emissiveIntensity = 0.4 + night * 2.2;
+    const night = this.H.night(); this.glass.emissiveIntensity = 0.02 + night * 0.25; this.lamps.emissiveIntensity = 0.4 + night * 2.2; this.inLight.emissiveIntensity = 1.2 + night * 1.5;
     for (const T of this.trains) {
       if (T.driver) { this.drive(T, dt); this.place(T, cam); continue; }
       const P = T.path;
@@ -319,6 +369,7 @@ export class Trolleys {
       let yaw = Math.atan2(-(fb.z - rb.z), fb.x - rb.x); if (S.flip) yaw += Math.PI;
       const pitch = Math.atan2(yf - yr, BOGIE) * (S.flip ? -1 : 1);
       S.g.visible = show;
+      if (show) { const ds = S.g.getObjectByName('doors'); if (ds) for (const l of ds.children) l.position.x = l.userData.x0 + l.userData.dir * 0.6 * T.doors; }
       S.g.position.set(x, y, z); S.g.rotation.set(0, yaw, pitch, 'YXZ');
       if (T.near) { S.body.setNextKinematicTranslation({ x, y, z }); S.body.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(S.g.rotation)); }
       else if (S.body.translation().y > -400) S.body.setNextKinematicTranslation({ x, y: -500, z });
@@ -367,6 +418,28 @@ export class Trolleys {
     const g = T.secs[sec].g; const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y);
     const lx = 2.6, lz = side * 2.4; // local, beside a door
     return new THREE.Vector3(g.position.x + lx * c + lz * s, g.position.y, g.position.z - lx * s + lz * c);
+  }
+  /** a rider's eye inside a section: on a seat by the window, at seated height */
+  seatEye(T: Train, sec: number, out = new THREE.Vector3()) {
+    return out.set(1.3, FLOOR + 1.22, 0.55).applyEuler(T.secs[sec].g.rotation).add(T.secs[sec].g.position);
+  }
+  /** the train stop the player is standing at (within r m), with the next train due and how soon */
+  waiting(p: THREE.Vector3, r = 22): { name: string; line: string; dest: string; secs: number } | null {
+    let best: { name: string; line: string; dest: string; secs: number } | null = null; let bd = r;
+    for (const P of this.paths) for (const st of P.stops) {
+      const q = this.at(P, st.u); const d = Math.hypot(q.x - p.x, q.z - p.z); if (d > bd) continue;
+      // the soonest train on this track heading for this stop
+      let eta = Infinity, who: Train | null = null;
+      for (const T of this.trains) {
+        if (T.path !== P) continue;
+        const ahead = (st.u - T.u) * T.d;
+        const t = ahead >= 0 ? ahead / (VMAX * 0.7) + Math.max(0, T.dwell) : (T.d > 0 ? P.len - T.u + P.len - st.u : T.u + st.u) / (VMAX * 0.7) + 20;
+        if (t < eta) { eta = t; who = T; }
+      }
+      if (!who) continue;
+      bd = d; best = { name: st.name, line: P.line, dest: this.dest(who), secs: Math.round(eta) };
+    }
+    return best;
   }
   blips() { return this.trains.filter((T) => T.near).map((T) => ({ x: T.pos.x, z: T.pos.z })); }
 }
