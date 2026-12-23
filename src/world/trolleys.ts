@@ -19,6 +19,7 @@ interface Path { line: string; pts: [number, number][]; cum: number[]; len: numb
 interface Section { g: THREE.Group; body: RAPIER.RigidBody; flip: boolean }
 export interface Train {
   path: Path; u: number; d: 1 | -1; v: number; dwell: number; secs: Section[]; sign: THREE.CanvasTexture; signCtx: CanvasRenderingContext2D;
+  next: THREE.CanvasTexture; nextCtx: CanvasRenderingContext2D; nextText: string;
   lookT: number; blocked: boolean; dingT: number; doors: number; atStop: string | null; lastStop: string | null; near: boolean;
   pos: THREE.Vector3; quat: THREE.Quaternion; yaw: number;
   /** set while the player drives: throttle -1..1, the stop to make next, and what happened since the last look */
@@ -35,7 +36,7 @@ const VMAX = 12.5, ACC = 1.1, DEC = 1.4, DWELL = 9;
 const GREEN = 0x00843d;
 const BED = 0.15;           // ballast bed above the ground
 const DOORS = [-2.8, 2.6];  // doorway centres along a half
-const FLOOR = 1.0;          // floor height inside, in a half's frame
+const FLOOR = 0.9;          // floor height inside, in a half's frame
 
 export class Trolleys {
   trains: Train[] = []; paths: Path[] = [];
@@ -152,8 +153,10 @@ export class Trolleys {
     // body shell (front end, +x, is the cab)
     add(new RoundedBoxGeometry(L, 2.55, W, 3, 0.16), silver, 0, 1.95, 0);
     // tapered cab nose and its big windscreen
-    const nose = add(new RoundedBoxGeometry(0.9, 2.3, W - 0.12, 3, 0.25), silver, L / 2 + 0.25, 1.9, 0);
-    nose.scale.set(1, 1, 0.98);
+    // the nose is built round the windscreen (below, above and either side), so the operator can see out
+    add(new RoundedBoxGeometry(0.9, 1.05, W - 0.12, 3, 0.22), silver, L / 2 + 0.25, 1.27, 0);
+    add(new RoundedBoxGeometry(0.9, 0.34, W - 0.12, 3, 0.15), silver, L / 2 + 0.25, 2.98, 0);
+    for (const z of [-1, 1]) add(new THREE.BoxGeometry(0.9, 1.3, 0.24), silver, L / 2 + 0.25, 2.3, z * (W / 2 - 0.18));
     const ws = add(new THREE.PlaneGeometry(W - 0.5, 1.25), this.glass, L / 2 + 0.71, 2.35, 0, false); ws.rotation.set(0, Math.PI / 2, 0); ws.rotateX(-0.12);
     add(new THREE.BoxGeometry(0.05, 0.08, W - 0.4), dark, L / 2 + 0.72, 1.7, 0, false);
     // destination sign over the windscreen (texture set per train)
@@ -195,50 +198,105 @@ export class Trolleys {
     }
     // accordion bellows at the rear end, towards the other half
     for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.08, 2.3, W - 0.25 + (i % 2) * 0.06), dark, -L / 2 - 0.05 - i * 0.05, 1.95, 0, false);
-    // ---- inside: floor, wall lining, ceiling with light strips, seats, grab poles and the cab partition
-    const floorM = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.9 });
-    const wallM = new THREE.MeshStandardMaterial({ color: 0xd8dcdf, roughness: 0.6, side: THREE.DoubleSide });
-    const ceilM = new THREE.MeshStandardMaterial({ color: 0xeef0f1, roughness: 0.7, side: THREE.DoubleSide });
-    const seatM = new THREE.MeshStandardMaterial({ color: 0x34466a, roughness: 0.85 });
-    const poleM = new THREE.MeshStandardMaterial({ color: 0xf2c12e, roughness: 0.35, metalness: 0.4 });
-    this.inLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 1.2 });
-    const FL = FLOOR, IW = W / 2 - 0.09;
+    // ---- inside, after the MBTA Type 8/9 cars: white walls, a grey speckled rubber floor with yellow
+    // safety edges at the doors, navy patterned fabric seats in facing pairs, stainless grab poles and
+    // ceiling rails with hanging straps, ad cards and the line's strip map above the windows, an amber
+    // next-stop sign at each end, and the operator's cab behind a partition at the front
+    const floorM = new THREE.MeshStandardMaterial({ map: speckleTex(), roughness: 0.92 });
+    const wallM = new THREE.MeshStandardMaterial({ color: 0xeef0f0, roughness: 0.55, side: THREE.DoubleSide });
+    const ceilM = new THREE.MeshStandardMaterial({ color: 0xf6f7f7, roughness: 0.6, side: THREE.DoubleSide });
+    const seatM = new THREE.MeshStandardMaterial({ map: moquetteTex(), roughness: 0.95 });
+    const shellM = new THREE.MeshStandardMaterial({ color: 0x8c949c, roughness: 0.4, metalness: 0.2 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0xd2d6da, roughness: 0.22, metalness: 0.9 });
+    const yellow = new THREE.MeshStandardMaterial({ color: 0xf2c12e, roughness: 0.5 });
+    const strapM = new THREE.MeshStandardMaterial({ color: 0x202326, roughness: 0.7 });
+    const adM = new THREE.MeshStandardMaterial({ map: adTex(), roughness: 0.5 });
+    this.inLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6ea, emissiveIntensity: 1.2 });
+    const FL = FLOOR, IW = W / 2 - 0.09, CEIL = 3.05;
     add(new THREE.BoxGeometry(L - 0.3, 0.06, W - 0.16), floorM, 0, FL - 0.03, 0, false);
-    add(new THREE.BoxGeometry(L - 0.3, 0.04, W - 0.16), ceilM, 0, 3.12, 0, false);
-    for (const z of [-0.62, 0.62]) add(new THREE.BoxGeometry(L - 1.6, 0.03, 0.2), this.inLight, -0.4, 3.09, z, false);
-    const spans: [number, number][] = [[-L / 2 + 0.15, DOORS[0] - 0.72], [DOORS[0] + 0.72, DOORS[1] - 0.72], [DOORS[1] + 0.72, L / 2 - 0.15]];
+    add(new THREE.BoxGeometry(L - 0.3, 0.04, W - 0.16), ceilM, 0, CEIL + 0.07, 0, false);
+    // two long diffused light strips along the ceiling coves
+    for (const z of [-0.72, 0.72]) add(new THREE.BoxGeometry(L - 1.8, 0.04, 0.26), this.inLight, -0.45, CEIL + 0.02, z, false);
+    const spans: [number, number][] = [[-L / 2 + 0.15, DOORS[0] - 0.75], [DOORS[0] + 0.75, DOORS[1] - 0.75], [DOORS[1] + 0.75, L / 2 - 1.1]];
     for (const sd of [-1, 1]) {
-      for (const [a, b] of spans) add(new THREE.BoxGeometry(b - a, 0.78, 0.04), wallM, (a + b) / 2, FL + 0.39, sd * IW, false);
-      add(new THREE.BoxGeometry(L - 0.3, 0.3, 0.04), wallM, 0, 2.97, sd * IW, false);
-      // overhead grab rail
-      const rail = add(new THREE.CylinderGeometry(0.018, 0.018, L - 1.4, 8), poleM, -0.4, 2.85, sd * 0.62, false); rail.rotation.z = Math.PI / 2;
+      const zw = sd * IW;
+      // lower wall with a heater duct along the floor, window sill, pillars between the panes, cove panel with ad cards
+      for (const [a, b] of spans) {
+        add(new THREE.BoxGeometry(b - a, 0.78, 0.04), wallM, (a + b) / 2, FL + 0.39, zw, false);
+        add(new THREE.BoxGeometry(b - a, 0.16, 0.12), shellM, (a + b) / 2, FL + 0.08, zw - sd * 0.06, false);
+        add(new THREE.BoxGeometry(b - a, 0.04, 0.16), wallM, (a + b) / 2, 1.79, zw - sd * 0.06, false);
+      }
+      for (let x = -L / 2 + 0.6; x < L / 2 - 1.2; x += 1.45) add(new THREE.BoxGeometry(0.12, 1.05, 0.06), wallM, x, 2.3, zw - sd * 0.02, false);
+      add(new THREE.BoxGeometry(L - 1.4, 0.3, 0.04), wallM, -0.55, 2.98, zw - sd * 0.1, false).rotation.x = sd * 0.35;
+      for (let x = -L / 2 + 0.9; x < L / 2 - 1.6; x += 0.95) {
+        if (Math.abs(x - DOORS[0]) < 0.8) continue;
+        const card = add(new THREE.PlaneGeometry(0.86, 0.26), adM, x, 2.96, zw - sd * 0.125, false); card.rotation.set(-sd * 0.35, sd > 0 ? Math.PI : 0, 0, 'YXZ');
+        const uv = card.geometry.attributes.uv as THREE.BufferAttribute; const k = Math.floor(Math.abs(x * 7.3)) % 4;
+        for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) + k) / 4);
+      }
+      // the line's strip map over the doorway (texture set per train)
+      for (const x of DOORS) { const m = add(new THREE.PlaneGeometry(1.25, 0.2), wallM, x, 2.86, zw - sd * 0.03, false); m.rotation.y = sd > 0 ? Math.PI : 0; m.name = 'strip'; }
+      // ceiling rails with hanging straps
+      const rail = add(new THREE.CylinderGeometry(0.017, 0.017, L - 1.6, 8), steel, -0.5, 2.82, sd * 0.58, false); rail.rotation.z = Math.PI / 2;
+      for (let x = -L / 2 + 1; x < L / 2 - 1.5; x += 0.55) {
+        add(new THREE.BoxGeometry(0.025, 0.2, 0.02), strapM, x, 2.7, sd * 0.58, false);
+        add(new THREE.TorusGeometry(0.05, 0.012, 6, 12), strapM, x, 2.55, sd * 0.58, false);
+      }
+      // yellow safety edge and the stainless door posts at each doorway
+      for (const x of DOORS) {
+        add(new THREE.BoxGeometry(1.35, 0.008, 0.12), yellow, x, FL + 0.005, zw - sd * 0.06, false);
+        for (const dx of [-0.72, 0.72]) add(new THREE.CylinderGeometry(0.02, 0.02, CEIL - FL, 10), steel, x + dx, (CEIL + FL) / 2, zw - sd * 0.22, false);
+      }
     }
-    // seats in facing pairs between the doors, two across on each side of the aisle
+    // seats in facing pairs, two across on each side of the aisle, on pedestals, with grab handles on the aisle corners
     for (const [a, b] of spans) {
-      const n = Math.floor((b - a - 0.2) / 0.85);
+      const n = Math.floor((b - a - 0.1) / 0.82);
       for (let k = 0; k < n; k++) {
-        const x = a + 0.5 + k * 0.85; if (x > L / 2 - 1.3) continue;         // keep clear of the cab
-        const face = k % 2 ? 1 : -1;
+        const x = a + 0.46 + k * 0.82; const face = k % 2 ? 1 : -1;
         for (const sd of [-1, 1]) {
-          const z = sd * (IW - 0.47);
-          add(new THREE.BoxGeometry(0.46, 0.1, 0.88), seatM, x, FL + 0.45, z, false);
-          add(new THREE.BoxGeometry(0.08, 0.6, 0.88), seatM, x - face * 0.24, FL + 0.78, z, false);
-          add(new THREE.BoxGeometry(0.06, 0.45, 0.06), dark, x, FL + 0.2, z, false);
+          const z = sd * (IW - 0.46);
+          add(new RoundedBoxGeometry(0.48, 0.1, 0.86, 2, 0.04), seatM, x + face * 0.02, FL + 0.47, z, false);
+          const back = add(new RoundedBoxGeometry(0.09, 0.66, 0.86, 2, 0.04), seatM, x - face * 0.24, FL + 0.84, z, false); back.rotation.z = face * 0.12;
+          add(new THREE.BoxGeometry(0.1, 0.06, 0.84), shellM, x - face * 0.25, FL + 1.19, z, false);
+          add(new THREE.BoxGeometry(0.34, 0.42, 0.7), shellM, x, FL + 0.21, z, false);
+          add(new THREE.CylinderGeometry(0.016, 0.016, 0.28, 8), steel, x - face * 0.25, FL + 1.32, z - sd * 0.38, false);
         }
       }
     }
-    // yellow poles by each door and down the middle
-    for (const x of [DOORS[0] - 0.8, DOORS[0] + 0.8, DOORS[1] - 0.8, DOORS[1] + 0.8, 0]) for (const z of x === 0 ? [0] : [-0.5, 0.5])
-      add(new THREE.CylinderGeometry(0.02, 0.02, 3.12 - FL, 8), poleM, x, (3.12 + FL) / 2, z, false);
-    // cab partition with a window, and a frame around the passage to the other half
-    const cabX = L / 2 - 1.05;
-    add(new THREE.BoxGeometry(0.05, 0.9, W - 0.2), wallM, cabX, FL + 0.45, 0, false);
-    add(new THREE.BoxGeometry(0.05, 0.4, W - 0.2), wallM, cabX, 2.9, 0, false);
-    for (const z of [-0.8, 0.8]) add(new THREE.BoxGeometry(0.05, 1.2, 0.7), wallM, cabX, FL + 1.5, z, false);
-    for (const z of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.06, 2.1, 0.5), dark, -L / 2 + 0.12, FL + 1.05, z, false);
+    // a vertical pole in the aisle between the seat bays
+    for (const x of [(spans[1][0] + spans[1][1]) / 2, (spans[0][0] + spans[0][1]) / 2]) add(new THREE.CylinderGeometry(0.02, 0.02, CEIL - FL, 10), steel, x, (CEIL + FL) / 2, 0, false);
+    // end of the half towards the bellows: a portal frame round the gangway
+    for (const z of [-1.0, 1.0]) add(new THREE.BoxGeometry(0.08, CEIL - FL, 0.45), shellM, -L / 2 + 0.12, (CEIL + FL) / 2, z, false);
+    add(new THREE.BoxGeometry(0.08, 0.35, W - 0.2), shellM, -L / 2 + 0.12, CEIL - 0.15, 0, false);
+    // next-stop LED sign over the gangway, and one over the cab door (texture set per train)
+    const ns1 = add(new THREE.PlaneGeometry(1.3, 0.2), wallM, -L / 2 + 0.17, CEIL - 0.42, 0, false); ns1.rotation.y = Math.PI / 2; ns1.name = 'next';
+    // ---- the cab: partition with a door and window, the operator's seat and console under the windscreen
+    const cabX = L / 2 - 1.1;
+    add(new THREE.BoxGeometry(0.05, CEIL - FL, 0.75), shellM, cabX, (CEIL + FL) / 2, -(W / 2 - 0.47), false);
+    add(new THREE.BoxGeometry(0.05, CEIL - FL, 0.75), shellM, cabX, (CEIL + FL) / 2, W / 2 - 0.47, false);
+    add(new THREE.BoxGeometry(0.05, 0.4, 1.0), shellM, cabX, CEIL - 0.2, 0, false);
+    add(new THREE.BoxGeometry(0.04, 1.0, 0.86), shellM, cabX, FL + 0.5, 0.02, false);        // lower half of the cab door
+    const ns2 = add(new THREE.PlaneGeometry(1.3, 0.2), wallM, cabX - 0.04, CEIL - 0.42, 0, false); ns2.rotation.y = -Math.PI / 2; ns2.name = 'next';
+    const desk = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.55 });
+    add(new THREE.BoxGeometry(0.62, 0.95, W - 0.3), desk, L / 2 - 0.1, FL + 0.47, 0, false);   // console under the windscreen
+    const top = add(new THREE.BoxGeometry(0.55, 0.05, W - 0.4), desk, L / 2 - 0.15, FL + 1.0, 0, false); top.rotation.z = 0.35;
+    const scrT = canvasTex(256, 160, (g2) => { g2.fillStyle = '#05080c'; g2.fillRect(0, 0, 256, 160); g2.strokeStyle = '#3aa0ff'; g2.lineWidth = 3; g2.beginPath(); g2.arc(80, 90, 52, Math.PI * 0.8, Math.PI * 2.2); g2.stroke(); g2.fillStyle = '#7fd0ff'; g2.font = 'bold 26px monospace'; g2.fillText('0', 70, 98); g2.fillStyle = '#3aa0ff'; for (let i = 0; i < 5; i++) g2.fillRect(160, 30 + i * 22, 70 - i * 9, 12); });
+    const scr = new THREE.MeshStandardMaterial({ map: scrT, emissiveMap: scrT, emissive: 0xffffff, emissiveIntensity: 0.7, roughness: 0.2 });
+    for (const z of [-0.35, 0.25]) { const d = add(new THREE.PlaneGeometry(0.28, 0.18), scr, L / 2 - 0.22, FL + 1.06, z, false); d.rotation.set(-0.35, -Math.PI / 2, 0, 'YXZ'); }
+    // master controller: a handle on the left of the desk, pushed forward for power and back for brake
+    add(new THREE.BoxGeometry(0.18, 0.1, 0.12), desk, L / 2 - 0.45, FL + 1.0, -0.62, false);
+    add(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), steel, L / 2 - 0.45, FL + 1.12, -0.62, false);
+    add(new THREE.SphereGeometry(0.04, 10, 8), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }), L / 2 - 0.45, FL + 1.24, -0.62, false);
+    // operator's seat
+    const chair = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.8 });
+    add(new RoundedBoxGeometry(0.5, 0.12, 0.5, 2, 0.05), chair, L / 2 - 0.95, FL + 0.55, -0.15, false);
+    add(new RoundedBoxGeometry(0.1, 0.7, 0.48, 2, 0.05), chair, L / 2 - 1.2, FL + 0.95, -0.15, false);
+    add(new THREE.CylinderGeometry(0.04, 0.05, 0.5, 8), steel, L / 2 - 0.95, FL + 0.25, -0.15, false);
     const sign2 = g.getObjectByName('sign')!; sign2.removeFromParent();
+    // the strip maps and next-stop signs get their own per-train textures, so keep them out of the merge
+    const own = g.children.filter((o) => o.name === 'strip' || o.name === 'next'); for (const o of own) o.removeFromParent();
     mergeStatic(g);
-    g.add(sign2);
+    g.add(sign2); for (const o of own) g.add(o);
     // sliding door leaves, each with a window, kept separate so they can open at stops
     const leaves = new THREE.Group(); leaves.name = 'doors';
     const leafM = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide });
@@ -256,16 +314,21 @@ export class Trolleys {
     const c = document.createElement('canvas'); c.width = 512; c.height = 96; const ctx = c.getContext('2d')!;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const signMat = new THREE.MeshBasicMaterial({ map: tex });
+    const stripMat = new THREE.MeshStandardMaterial({ map: stripTex(P, data), roughness: 0.5 });
+    const nc = document.createElement('canvas'); nc.width = 512; nc.height = 80; const nctx = nc.getContext('2d')!;
+    const ntex = new THREE.CanvasTexture(nc); ntex.colorSpace = THREE.SRGBColorSpace;
+    const nextMat = new THREE.MeshBasicMaterial({ map: ntex });
     const secs: Section[] = [];
     for (let i = 0; i < SECTIONS; i++) {
       const g = this.proto.clone(); (g.getObjectByName('sign') as THREE.Mesh).material = signMat;
+      g.traverse((o) => { if (o.name === 'strip') (o as THREE.Mesh).material = stripMat; else if (o.name === 'next') (o as THREE.Mesh).material = nextMat; });
       this.H.scene.add(g);
       const body = this.H.phys.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -500, 0));
       this.H.phys.world.createCollider(RAPIER.ColliderDesc.cuboid(SL / 2 + 0.3, 1.3, 1.33).setTranslation(0, 1.95, 0).setCollisionGroups(groups(G.VEH, 0xffff)), body);
       // halves alternate: cab at the front of the first half of each car, at the back of the second
       secs.push({ g, body, flip: i % 2 === 1 });
     }
-    const T: Train = { path: P, u, d, v: 0, dwell: 0, secs, sign: tex, signCtx: ctx, lookT: Math.random(), blocked: false, dingT: 0, doors: 0, atStop: null, lastStop: null, near: false, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), yaw: 0 };
+    const T: Train = { path: P, u, d, v: 0, dwell: 0, secs, sign: tex, signCtx: ctx, next: ntex, nextCtx: nctx, nextText: '', lookT: Math.random(), blocked: false, dingT: 0, doors: 0, atStop: null, lastStop: null, near: false, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), yaw: 0 };
     this.drawSign(T, data);
     (T as any).data = data;
     return T;
@@ -369,6 +432,11 @@ export class Trolleys {
       let yaw = Math.atan2(-(fb.z - rb.z), fb.x - rb.x); if (S.flip) yaw += Math.PI;
       const pitch = Math.atan2(yf - yr, BOGIE) * (S.flip ? -1 : 1);
       S.g.visible = show;
+      if (show && i === 0) {
+        const ns = this.nextStop(T); const txt = T.dwell > 0 && T.atStop ? T.atStop : ns ? 'Next stop: ' + ns.name : this.dest(T);
+        if (txt !== T.nextText) { T.nextText = txt; const c = T.nextCtx; c.fillStyle = '#060606'; c.fillRect(0, 0, 512, 80); c.fillStyle = '#ffae1a'; c.font = 'bold 40px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          let f = 40; while (c.measureText(txt).width > 490 && f > 18) { f -= 2; c.font = `bold ${f}px "Courier New", monospace`; } c.fillText(txt, 256, 42); T.next.needsUpdate = true; }
+      }
       if (show) { const ds = S.g.getObjectByName('doors'); if (ds) for (const l of ds.children) l.position.x = l.userData.x0 + l.userData.dir * 0.6 * T.doors; }
       S.g.position.set(x, y, z); S.g.rotation.set(0, yaw, pitch, 'YXZ');
       if (T.near) { S.body.setNextKinematicTranslation({ x, y, z }); S.body.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(S.g.rotation)); }
@@ -420,8 +488,10 @@ export class Trolleys {
     return new THREE.Vector3(g.position.x + lx * c + lz * s, g.position.y, g.position.z - lx * s + lz * c);
   }
   /** a rider's eye inside a section: on a seat by the window, at seated height */
-  seatEye(T: Train, sec: number, out = new THREE.Vector3()) {
-    return out.set(1.3, FLOOR + 1.22, 0.55).applyEuler(T.secs[sec].g.rotation).add(T.secs[sec].g.position);
+  seatEye(T: Train, sec: number, out = new THREE.Vector3(), cab = false) {
+    // passengers sit in a window seat; the operator sits at the console in the lead half's cab
+    if (cab) return out.set(SL / 2 - 0.92, FLOOR + 1.28, -0.15).applyEuler(T.secs[0].g.rotation).add(T.secs[0].g.position);
+    return out.set(-0.45, FLOOR + 1.2, 0.62).applyEuler(T.secs[sec].g.rotation).add(T.secs[sec].g.position);
   }
   /** the train stop the player is standing at (within r m), with the next train due and how soon */
   waiting(p: THREE.Vector3, r = 22): { name: string; line: string; dest: string; secs: number } | null {
@@ -464,3 +534,43 @@ let _rail: THREE.MeshStandardMaterial | null = null;
 function railMat() { return _rail ??= new THREE.MeshStandardMaterial({ color: 0x8a8580, roughness: 0.3, metalness: 0.9, side: THREE.DoubleSide }); }
 let _pole: THREE.MeshStandardMaterial | null = null;
 function poleMat() { return _pole ??= new THREE.MeshStandardMaterial({ color: 0x3d4a3f, roughness: 0.6, metalness: 0.5 }); }
+
+// ------------------------------------------------------------------ inside textures
+function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = false) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+/** grey rubber floor with flecks */
+function speckleTex() {
+  const t = canvasTex(256, 256, (g) => { g.fillStyle = '#5b6066'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4000; i++) { const v = Math.random(); g.fillStyle = v < 0.5 ? '#3e4247' : v < 0.85 ? '#7a8087' : '#b9bec4'; g.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5); } }, true);
+  t.repeat.set(6, 1.5); return t;
+}
+/** navy transit moquette with a small repeating pattern */
+function moquetteTex() {
+  const t = canvasTex(128, 128, (g) => { g.fillStyle = '#1d2c4f'; g.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < 128; x += 16) {
+      g.fillStyle = '#3f6fb0'; g.fillRect(x + 3, y + 6, 6, 2); g.fillStyle = '#27a06a'; g.fillRect(x + 6, y + 3, 2, 6); }
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * 128, Math.random() * 128, 1, 1); } }, true);
+  t.repeat.set(2, 2); return t;
+}
+/** four generic ad cards stacked in one texture (no real brands) */
+function adTex() {
+  return canvasTex(512, 512, (g) => {
+    const cards: [string, string, string][] = [['#0b5fa5', '#ffffff', 'SEE SOMETHING? SAY SOMETHING.'], ['#f3f0e6', '#1c1c1c', 'COMMUNITY COLLEGE · ENROLL NOW'], ['#00843d', '#ffffff', 'OFFER YOUR SEAT TO THOSE WHO NEED IT'], ['#1c1c1c', '#ffcc33', 'LEARN TO CODE · NIGHT CLASSES']];
+    cards.forEach(([bg, fg, txt], i) => { const y = i * 128; g.fillStyle = bg; g.fillRect(0, y, 512, 128); g.fillStyle = fg; g.font = 'bold 34px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let f = 34; while (g.measureText(txt).width > 480 && f > 16) { f -= 2; g.font = `bold ${f}px Helvetica, Arial, sans-serif`; } g.fillText(txt, 256, y + 64); g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(2, y + 2, 508, 124); });
+  });
+}
+/** the strip map over the doors: this branch's stops in order, on a green line */
+function stripTex(P: Path, data: TransitData) {
+  return canvasTex(1024, 160, (g) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 160);
+    g.fillStyle = '#00843d'; g.fillRect(20, 78, 984, 10);
+    g.beginPath(); g.arc(46, 40, 26, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(P.line, 46, 42);
+    const L = data.lines[P.line]; g.fillStyle = '#1c1c1c'; g.font = 'bold 22px Arial'; g.textAlign = 'left'; g.fillText(`${L[0]}  ↔  ${L[1]}`, 84, 40);
+    const st = P.stops; const n = st.length;
+    st.forEach((s, i) => { const x = 40 + (i / Math.max(1, n - 1)) * 944; g.fillStyle = '#fff'; g.strokeStyle = '#00843d'; g.lineWidth = 4; g.beginPath(); g.arc(x, 83, 9, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.save(); g.translate(x, 100); g.rotate(0.6); g.fillStyle = '#1c1c1c'; g.font = '15px Arial'; g.textAlign = 'left'; g.fillText(s.name, 0, 4); g.restore(); });
+  });
+}

@@ -686,7 +686,7 @@ export class Game {
     if (this.ride && this.rideInside) {
       // inside the car: a seated rider's eye, turning with the train, mouse to look around
       const T = this.ride.T; const ty = trainLook(T.yaw); this.cam.yaw += angDiff(this.rideYaw, ty); this.rideYaw = ty;
-      const c = this.gfx.camera; this.trolleys!.seatEye(T, this.ride.sec, c.position);
+      const c = this.gfx.camera; this.trolleys!.seatEye(T, this.ride.sec, c.position, !!T.driver);
       const cp = Math.cos(this.cam.pitch), sp = Math.sin(this.cam.pitch);
       c.lookAt(c.position.x + Math.sin(this.cam.yaw) * cp, c.position.y - sp, c.position.z + Math.cos(this.cam.yaw) * cp);
       c.fov = this.cam.baseFov; c.updateProjectionMatrix();
@@ -1075,9 +1075,14 @@ export class Game {
     const stopped = this.trolleys!.stopped(T); let msg = '';
     const I = this.input;
     if (I.enabled && I.hit('KeyJ')) {
-      if (T.driver) { T.driver = undefined; this.hud.toast('You hand the controls back to the driver.'); }
+      if (T.driver) { T.driver = undefined; this.hud.toast('You hand the controls back to the operator and go back to your seat.'); }
       else if (this.trolleys!.trains.some((o) => o.driver)) this.hud.toast('Someone else is driving a train.');
-      else { T.driver = { thr: 0, target: null, arrived: null, missed: null }; this.trainPay = 0; this.hud.toast(`You take the controls of the ${T.path.line} train. W for power, S to brake. Stop with the front on the platform mark to pick up passengers.`, 'good'); }
+      else {
+        T.driver = { thr: 0, target: null, arrived: null, missed: null }; this.trainPay = 0;
+        // walk up to the cab and sit at the console, looking down the track
+        this.rideInside = true; this.rideYaw = trainLook(T.yaw); this.cam.yaw = this.rideYaw; this.cam.pitch = 0.08;
+        this.hud.toast(`You walk up to the cab and take the operator's seat of the ${T.path.line} train. W for power, S to brake. Stop with the front on the platform mark to pick up passengers. Tab: outside view.`, 'good');
+      }
     }
     if (T.driver) {
       const D = T.driver; D.thr = I.enabled ? (I.keys.has('KeyW') ? 1 : 0) - (I.keys.has('KeyS') ? 1 : 0) : 0;
