@@ -166,15 +166,25 @@ export class Trolleys {
       const h = add(new THREE.CircleGeometry(0.13, 16), this.lamps, L / 2 + 0.71, 1.12, z, false); h.rotation.y = Math.PI / 2;
       const t2 = add(new THREE.CircleGeometry(0.07, 12), tail, L / 2 + 0.71, 1.12, z * 0.72, false); t2.rotation.y = Math.PI / 2;
     }
+    const doorway = new THREE.MeshStandardMaterial({ color: 0x24282c, roughness: 0.8 });
     // green band and the dark window band down both sides
     for (const s of [-1, 1]) {
-      add(new THREE.BoxGeometry(L + 0.6, 0.32, 0.03), green, 0.25, 1.52, s * (W / 2 + 0.005), false);
+      // the band, windows and pillars stop at each doorway, so nothing overlaps the sliding door leaves
+      const runs: [number, number][] = [[-L / 2 - 0.05, DOORS[0] - 0.72], [DOORS[0] + 0.72, DOORS[1] - 0.72], [DOORS[1] + 0.72, L / 2 + 0.55]];
+      for (const [a, b] of runs) {
+        add(new THREE.BoxGeometry(b - a, 0.32, 0.03), green, (a + b) / 2, 1.52, s * (W / 2 + 0.005), false);
+        const ga = Math.max(a, -L / 2 + 0.2), gb2 = Math.min(b, L / 2 - 0.2);
+        const wb = add(new THREE.PlaneGeometry(gb2 - ga, 1.05), this.glass, (ga + gb2) / 2, 2.3, s * (W / 2 + 0.012), false); wb.rotation.y = s > 0 ? 0 : Math.PI;
+      }
       add(new THREE.BoxGeometry(L + 0.6, 0.06, 0.03), green, 0.25, 3.0, s * (W / 2 + 0.005), false);
-      const wb = add(new THREE.PlaneGeometry(L - 0.4, 1.05), this.glass, 0, 2.3, s * (W / 2 + 0.012), false); wb.rotation.y = s > 0 ? 0 : Math.PI;
-      // window pillars
-      for (let x = -L / 2 + 0.6; x < L / 2 - 0.3; x += 1.45) add(new THREE.BoxGeometry(0.1, 1.06, 0.02), silver, x, 2.3, s * (W / 2 + 0.022), false);
-      // two double doorways per side (the leaves are added after merging, so they can slide open)
-      for (const x of DOORS) add(new THREE.BoxGeometry(1.4, 0.06, 0.05), dark, x, 2.7, s * (W / 2 + 0.03), false);
+      // window pillars, and a dark frame round each doorway
+      for (let x = -L / 2 + 0.6; x < L / 2 - 0.3; x += 1.45) if (!DOORS.some((d) => Math.abs(x - d) < 0.8)) add(new THREE.BoxGeometry(0.1, 1.06, 0.02), silver, x, 2.3, s * (W / 2 + 0.022), false);
+      for (const x of DOORS) {
+        add(new THREE.BoxGeometry(1.44, 0.08, 0.05), dark, x, FLOOR + 2.07, s * (W / 2 + 0.03), false);
+        for (const dx of [-0.71, 0.71]) add(new THREE.BoxGeometry(0.05, 2.07, 0.05), dark, x + dx, FLOOR + 1.03, s * (W / 2 + 0.03), false);
+        // the dark doorway behind the leaves, seen from outside when they slide open (one-sided: riders see out through it)
+        const dw = add(new THREE.PlaneGeometry(1.37, 2.03), doorway, x, FLOOR + 1.03, s * (W / 2 + 0.04), false); dw.rotation.y = s > 0 ? 0 : Math.PI;
+      }
       // skirt over the bogies
       add(new THREE.BoxGeometry(L - 0.2, 0.4, 0.04), dark, 0, 0.78, s * (W / 2 - 0.06), false);
     }
@@ -212,7 +222,7 @@ export class Trolleys {
     const strapM = new THREE.MeshStandardMaterial({ color: 0x202326, roughness: 0.7 });
     const adM = new THREE.MeshStandardMaterial({ map: adTex(), roughness: 0.5 });
     this.inLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6ea, emissiveIntensity: 1.2 });
-    const FL = FLOOR, IW = W / 2 - 0.09, CEIL = 3.05;
+    const FL = FLOOR, IW = W / 2 - 0.09, CEIL = 3.05; const firstInside = g.children.length;
     add(new THREE.BoxGeometry(L - 0.3, 0.06, W - 0.16), floorM, 0, FL - 0.03, 0, false);
     add(new THREE.BoxGeometry(L - 0.3, 0.04, W - 0.16), ceilM, 0, CEIL + 0.07, 0, false);
     // two long diffused light strips along the ceiling coves
@@ -227,15 +237,15 @@ export class Trolleys {
         add(new THREE.BoxGeometry(b - a, 0.04, 0.16), wallM, (a + b) / 2, 1.79, zw - sd * 0.06, false);
       }
       for (let x = -L / 2 + 0.6; x < L / 2 - 1.2; x += 1.45) add(new THREE.BoxGeometry(0.12, 1.05, 0.06), wallM, x, 2.3, zw - sd * 0.02, false);
-      add(new THREE.BoxGeometry(L - 1.4, 0.3, 0.04), wallM, -0.55, 2.98, zw - sd * 0.1, false).rotation.x = sd * 0.35;
+      add(new THREE.BoxGeometry(L - 1.4, 0.3, 0.04), wallM, -0.55, 2.98, zw - sd * 0.1, false);
       for (let x = -L / 2 + 0.9; x < L / 2 - 1.6; x += 0.95) {
-        if (Math.abs(x - DOORS[0]) < 0.8) continue;
-        const card = add(new THREE.PlaneGeometry(0.86, 0.26), adM, x, 2.96, zw - sd * 0.125, false); card.rotation.set(-sd * 0.35, sd > 0 ? Math.PI : 0, 0, 'YXZ');
+        if (DOORS.some((d) => Math.abs(x - d) < 0.95)) continue;
+        const card = add(new THREE.PlaneGeometry(0.86, 0.26), adM, x, 2.98, zw - sd * 0.135, false); card.rotation.y = sd > 0 ? Math.PI : 0;
         const uv = card.geometry.attributes.uv as THREE.BufferAttribute; const k = Math.floor(Math.abs(x * 7.3)) % 4;
         for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) + k) / 4);
       }
       // the line's strip map over the doorway (texture set per train)
-      for (const x of DOORS) { const m = add(new THREE.PlaneGeometry(1.25, 0.2), wallM, x, 2.86, zw - sd * 0.03, false); m.rotation.y = sd > 0 ? Math.PI : 0; m.name = 'strip'; }
+      for (const x of DOORS) { const m = add(new THREE.PlaneGeometry(1.4, 0.22), wallM, x, 2.98, zw - sd * 0.135, false); m.rotation.y = sd > 0 ? Math.PI : 0; m.name = 'strip'; }
       // ceiling rails with hanging straps
       const rail = add(new THREE.CylinderGeometry(0.017, 0.017, L - 1.6, 8), steel, -0.5, 2.82, sd * 0.58, false); rail.rotation.z = Math.PI / 2;
       for (let x = -L / 2 + 1; x < L / 2 - 1.5; x += 0.55) {
@@ -292,6 +302,8 @@ export class Trolleys {
     add(new RoundedBoxGeometry(0.5, 0.12, 0.5, 2, 0.05), chair, L / 2 - 0.95, FL + 0.55, -0.15, false);
     add(new RoundedBoxGeometry(0.1, 0.7, 0.48, 2, 0.05), chair, L / 2 - 1.2, FL + 0.95, -0.15, false);
     add(new THREE.CylinderGeometry(0.04, 0.05, 0.5, 8), steel, L / 2 - 0.95, FL + 0.25, -0.15, false);
+    // the insides take no shadows: the moving shell's shadow map shimmers across them otherwise
+    for (const o of g.children.slice(firstInside)) (o as THREE.Mesh).receiveShadow = false;
     const sign2 = g.getObjectByName('sign')!; sign2.removeFromParent();
     // the strip maps and next-stop signs get their own per-train textures, so keep them out of the merge
     const own = g.children.filter((o) => o.name === 'strip' || o.name === 'next'); for (const o of own) o.removeFromParent();
@@ -301,9 +313,9 @@ export class Trolleys {
     const leaves = new THREE.Group(); leaves.name = 'doors';
     const leafM = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide });
     for (const sd of [-1, 1]) for (const x of DOORS) for (const dir of [-1, 1]) {
-      const leaf = new THREE.Group(); leaf.position.set(x + dir * 0.34, FL + 0.03, sd * (W / 2 + 0.035)); leaf.userData = { x0: x + dir * 0.34, dir };
+      const leaf = new THREE.Group(); leaf.position.set(x + dir * 0.34, FL + 0.03, sd * (W / 2 + 0.065)); leaf.userData = { x0: x + dir * 0.34, dir };
       const panel = new THREE.Mesh(new THREE.BoxGeometry(0.66, 2.0, 0.035), leafM); panel.position.y = 1.0; panel.castShadow = true; leaf.add(panel);
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.9), this.glass); win.position.set(0, 1.35, sd * 0.02); win.rotation.y = sd > 0 ? 0 : Math.PI; leaf.add(win);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.9), this.glass); win.position.set(0, 1.35, sd * 0.019); win.rotation.y = sd > 0 ? 0 : Math.PI; leaf.add(win);
       leaves.add(leaf);
     }
     g.add(leaves);

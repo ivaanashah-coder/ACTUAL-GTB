@@ -683,14 +683,7 @@ export class Game {
     this.syncRemotes(dt);
 
     // ---- camera
-    if (this.ride && this.rideInside) {
-      // inside the car: a seated rider's eye, turning with the train, mouse to look around
-      const T = this.ride.T; const ty = trainLook(T.yaw); this.cam.yaw += angDiff(this.rideYaw, ty); this.rideYaw = ty;
-      const c = this.gfx.camera; this.trolleys!.seatEye(T, this.ride.sec, c.position, !!T.driver);
-      const cp = Math.cos(this.cam.pitch), sp = Math.sin(this.cam.pitch);
-      c.lookAt(c.position.x + Math.sin(this.cam.yaw) * cp, c.position.y - sp, c.position.z + Math.cos(this.cam.yaw) * cp);
-      c.fov = this.cam.baseFov; c.updateProjectionMatrix();
-    } else if (this.ride) { const T = this.ride.T; this.cam.inCar(dt, T.pos.clone().setY(T.pos.y + 2.6), T.quat, T.yaw, T.v, new THREE.Vector3(1.5, -0.6, 0.6), 30, T.secs[0].body); }
+    if (this.ride) { /* placed after the trains move this frame (rideCamera), so the view never lags the car */ }
     else if (this.car) this.cam.inCar(dt, this.car.group.position, this.car.group.quaternion, this.car.yaw(), this.car.speed(), this.car.M.seat, this.car.heli ? 16 : this.car.bike ? -6 : this.car.T.L, this.car.body);
     else this.cam.onFoot(dt, P.eye(), this.aiming, this.scoped, P.body);
     if (this.debugCam) { this.gfx.camera.position.copy(this.debugCam.p); this.gfx.camera.lookAt(this.debugCam.t); }
@@ -715,6 +708,7 @@ export class Game {
     this.demo.update(dt); this.shopTick(dt, U.time.value);
     this.respray?.update(dt); if (!this.ride) this.garage.update(); this.jobs.update(dt); this.vigilante.update(dt); this.medic.update(dt); this.fire.update(dt); this.delivery.update(dt); this.events.update(dt); this.gangs.update(dt); this.races.update(dt); this.stunts.update(dt); this.armored.update(dt); this.exports.update(dt); this.radio.update(!!this.car && !P.dead);
     this.trolleys?.update(dt, this.car ? this.car.pos() : P.pos, this.gfx.camera.position, this.ride?.T ?? null);
+    if (this.ride) this.rideCamera(dt);
     if (!this.ride && !this.car && !P.dead && this.trolleys && !this.robbery.inside) this.trainStop(I.enabled && (I.hit('KeyE') || this.trainF));
     this.trainF = false;
 
@@ -1042,6 +1036,19 @@ export class Game {
     this.wrecks = this.wrecks.filter((w) => w.v !== v);
   }
   // ------------------------------------------------------------------ riding the Green Line
+  /** the view while riding a train, set after the train has moved this frame */
+  private rideCamera(dt: number) {
+    const T = this.ride!.T;
+    if (this.rideInside) {
+      // inside the car: a seated rider's eye (or the operator's), turning with the train; the mouse looks around
+      const ty = trainLook(T.yaw); this.cam.yaw += angDiff(this.rideYaw, ty); this.rideYaw = ty;
+      const c = this.gfx.camera; this.trolleys!.seatEye(T, this.ride!.sec, c.position, !!T.driver);
+      const cp = Math.cos(this.cam.pitch), sp = Math.sin(this.cam.pitch);
+      c.lookAt(c.position.x + Math.sin(this.cam.yaw) * cp, c.position.y - sp, c.position.z + Math.cos(this.cam.yaw) * cp);
+      if (c.fov !== this.cam.baseFov) { c.fov = this.cam.baseFov; c.updateProjectionMatrix(); }
+    } else this.cam.inCar(dt, T.pos.clone().setY(T.pos.y + 2.6), T.quat, T.yaw, T.v, new THREE.Vector3(1.5, -0.6, 0.6), 30, T.secs[0].body);
+  }
+
   private trainStop(pressE: boolean) {
     const P = this.player; const b = this.trolleys!.beside(P.pos, 4.2); let msg = '';
     if (!b) {
